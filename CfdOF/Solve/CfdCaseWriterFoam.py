@@ -26,6 +26,7 @@
 #                                                                              #
 ################################################################################
 
+import math
 import os
 import os.path
 import math
@@ -282,6 +283,17 @@ class CfdCaseWriterFoam:
         self.processBoundaryConditions()
         self.processReferenceFrames()
         self.processInitialConditions()
+        self._mean_velocity_force_settings = {
+            obj.Name: dict(CfdTools.propsToDict(obj), Label=obj.Label)
+            for obj in self.mean_velocity_force_cellzone_objs
+        }
+        self.settings['sineMeanVelocityForcePresent'] = False
+        forces = [self.settings['meanVelocityForce'], *self._mean_velocity_force_settings.values()]
+        for force in forces:
+            if force.get('VelocityProfile') == 'Sine wave':
+                self.processSineMeanVelocityForce(force)
+                self.settings['sineMeanVelocityForcePresent'] = True
+
         CfdTools.clearCase(self.case_folder)
 
         self.exportZoneStlSurfaces()
@@ -1158,10 +1170,6 @@ class CfdCaseWriterFoam:
     def exportMeanVelocityForceCellZoneStlSurfaces(self):
         for o in self.mean_velocity_force_cellzone_objs:
             force_name = o.Name
-            force_label = o.Label
-            direction = tuple(p for p in o.Direction)
-            ubar = tuple(p for p in o.Ubar)
-            relaxation = o.Relaxation
             part_name_list = []
             cylinder_specs = getattr(o, 'CellZoneCylinderSpecs', [])
             if cylinder_specs:
@@ -1177,8 +1185,7 @@ class CfdCaseWriterFoam:
                         name, float(radius), float(height), Vector(float(x), float(y), float(z)), path)
                     part_name_list.append(name)
                     print("Successfully wrote stl surface for mean velocity force cell zone\n")
-                self._cacheMeanVelocityForceSettings(
-                    force_name, force_label, part_name_list, direction, ubar, relaxation)
+                self._cacheMeanVelocityForceSettings(force_name, part_name_list)
                 continue
             for part_obj in self._getMeanVelocityForceCellZonePartObjects(o):
                 path = os.path.join(self.working_dir,
@@ -1191,19 +1198,12 @@ class CfdCaseWriterFoam:
                 CfdMeshTools.writeSurfaceMeshFromShape(shape, path, part_obj.Name, self.mesh_obj)
                 part_name_list.append(part_obj.Name)
                 print("Successfully wrote stl surface for mean velocity force cell zone\n")
-            self._cacheMeanVelocityForceSettings(
-                force_name, force_label, part_name_list, direction, ubar, relaxation)
+            self._cacheMeanVelocityForceSettings(force_name, part_name_list)
 
-    def _cacheMeanVelocityForceSettings(self, force_name, force_label, part_name_list, direction, ubar, relaxation):
+    def _cacheMeanVelocityForceSettings(self, force_name, part_name_list):
         part_name_tuple = tuple(part_name_list)
         self._mean_velocity_force_part_names[force_name] = part_name_tuple
-        self._mean_velocity_force_settings[force_name] = {
-            'Label': force_label,
-            'PartNameList': part_name_tuple,
-            'Direction': direction,
-            'Ubar': ubar,
-            'Relaxation': relaxation,
-        }
+        self._mean_velocity_force_settings[force_name]['PartNameList'] = part_name_tuple
 
     def _getMeanVelocityForceCellZonePartObjects(self, force_obj):
         doc = self.analysis_obj.Document
@@ -1273,33 +1273,29 @@ class CfdCaseWriterFoam:
         settings = self.settings
         settings['meanVelocityForceCellZonesPresent'] = True
         settings['fvOptionsPresent'] = True
-        if self._mean_velocity_force_settings:
-            zone_settings = list(self._mean_velocity_force_settings.values())
-        else:
-            zone_settings = []
-            for o in self.mean_velocity_force_cellzone_objs:
-                part_name_list = tuple(
-                    part_obj.Name for part_obj in self._getMeanVelocityForceCellZonePartObjects(o))
-                zone_settings.append({
-                    'Label': o.Label,
-                    'PartNameList': part_name_list,
-                    'Direction': tuple(p for p in o.Direction),
-                    'Ubar': tuple(p for p in o.Ubar),
-                    'Relaxation': o.Relaxation,
-                })
-        for zone_setting in zone_settings:
+        for zone_setting in self._mean_velocity_force_settings.values():
             zone_label = zone_setting['Label']
-            settings['meanVelocityForceCellZones'][zone_label] = {
-                'PartNameList': zone_setting['PartNameList'],
-                'Direction': zone_setting['Direction'],
-                'Ubar': zone_setting['Ubar'],
-                'Relaxation': zone_setting['Relaxation'],
-            }
+            settings['meanVelocityForceCellZones'][zone_label] = zone_setting
             if not settings['multiRegionEnabled']:
                 # Register the zone for topoSetZonesDict so the cellZoneSet is created
                 settings['zones'][zone_label] = {'PartNameList': zone_setting['PartNameList']}
         if not settings['multiRegionEnabled']:
             settings['zonesPresent'] = True
+
+    def processSineMeanVelocityForce(self, force):
+        if self.settings['solver']['SolverName'] != 'pimpleFoam':
+            raise ValueError("Sine-wave mean velocity force requires a transient incompressible analysis.")
+        average = force['SineAverageVelocity']
+        amplitude = force['SineAmplitude']
+        frequency = force['SineFrequency']
+        direction_length = math.hypot(*force['Direction'])
+        if not math.isfinite(direction_length) or direction_length == 0:
+            raise ValueError("Enter a nonzero direction for the sine wave.")
+        if (not all(map(math.isfinite, (average, amplitude, frequency))) or
+                amplitude < 0 or frequency <= 0):
+            raise ValueError("Enter a finite average velocity, a nonnegative amplitude and a positive frequency.")
+        force['SineEnabled'] = True
+        force['SineDirection'] = tuple(component / direction_length for component in force['Direction'])
 
     def processInitialisationZoneProperties(self):
         settings = self.settings
