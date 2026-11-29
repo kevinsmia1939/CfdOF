@@ -55,6 +55,17 @@ def nextMeshCaseName(doc=None, exclude_obj=None):
         index += 1
     return "{}{}".format(DEFAULT_MESH_CASE_PREFIX, index)
 
+GMSH_SURFACE_ALGORITHMS = {
+    QT_TRANSLATE_NOOP("TaskPanelCfdMesh", "Automatic"): 2,
+    QT_TRANSLATE_NOOP("TaskPanelCfdMesh", "MeshAdapt"): 1,
+    QT_TRANSLATE_NOOP("TaskPanelCfdMesh", "Delaunay"): 5,
+    QT_TRANSLATE_NOOP("TaskPanelCfdMesh", "Frontal-Delaunay"): 6,
+}
+GMSH_VOLUME_ALGORITHMS = {
+    QT_TRANSLATE_NOOP("TaskPanelCfdMesh", "HXT"): 10,
+    QT_TRANSLATE_NOOP("TaskPanelCfdMesh", "Delaunay"): 1,
+}
+
 
 def makeCfdMesh(name="CFDMesh"):
     obj = FreeCAD.ActiveDocument.addObject("App::DocumentObjectGroupPython", name)
@@ -205,6 +216,31 @@ class CfdMesh:
             QT_TRANSLATE_NOOP("App::Property", "Meshing utilities"),
         ):
             obj.MeshUtility = MESHERS[0]
+
+        addObjectProperty(
+            obj,
+            "GmshSurfaceAlgorithm",
+            list(GMSH_SURFACE_ALGORITHMS),
+            "App::PropertyEnumeration",
+            "Gmsh",
+            QT_TRANSLATE_NOOP("App::Property", "Gmsh algorithm for triangulating surfaces"),
+        )
+        addObjectProperty(
+            obj,
+            "GmshVolumeAlgorithm",
+            list(GMSH_VOLUME_ALGORITHMS),
+            "App::PropertyEnumeration",
+            "Gmsh",
+            QT_TRANSLATE_NOOP("App::Property", "Gmsh algorithm for generating tetrahedra"),
+        )
+        addObjectProperty(
+            obj,
+            "GmshOptimizeNetgen",
+            False,
+            "App::PropertyBool",
+            "Gmsh",
+            QT_TRANSLATE_NOOP("App::Property", "Optimize Gmsh tetrahedra with Netgen"),
+        )
 
         # Refinement
         addObjectProperty(

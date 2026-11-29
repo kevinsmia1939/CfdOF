@@ -96,6 +96,10 @@ class TaskPanelCfdMesh:
         self.form.pb_paraview.setEnabled(False)
 
         self.form.cb_utility.addItems(CfdMesh.MESHER_DESCRIPTIONS)
+        for name in CfdMesh.GMSH_SURFACE_ALGORITHMS:
+            self.form.cb_gmsh_surface.addItem(translate("TaskPanelCfdMesh", name), name)
+        for name in CfdMesh.GMSH_VOLUME_ALGORITHMS:
+            self.form.cb_gmsh_volume.addItem(translate("TaskPanelCfdMesh", name), name)
 
         self.form.if_max.setToolTip("Enter 0 to use default value")
         self.form.pb_searchPointInMesh.setToolTip("Specify below a point vector inside of the mesh or press 'Search' "
@@ -191,6 +195,10 @@ class TaskPanelCfdMesh:
         self.form.radio_explicit_edge_detection.setChecked(not self.mesh_obj.ImplicitEdgeDetection)
         self.form.if_NumberOfProcesses.setValue(self.mesh_obj.NumberOfProcesses)
         self.form.if_NumberOfThreads.setValue(self.mesh_obj.NumberOfThreads)
+        self.form.cb_gmsh_surface.setCurrentIndex(self.form.cb_gmsh_surface.findData(self.mesh_obj.GmshSurfaceAlgorithm))
+        self.form.cb_gmsh_volume.setCurrentIndex(self.form.cb_gmsh_volume.findData(self.mesh_obj.GmshVolumeAlgorithm))
+        self.form.cb_gmsh_netgen.setChecked(self.mesh_obj.GmshOptimizeNetgen)
+
         index_utility = CfdTools.indexOrDefault(list(zip(
                 CfdMesh.MESHERS, CfdMesh.DIMENSION, CfdMesh.DUAL_CONVERSION)), 
                 (self.mesh_obj.MeshUtility, self.mesh_obj.ElementDimension, self.mesh_obj.ConvertToDualMesh), 0)
@@ -219,17 +227,10 @@ class TaskPanelCfdMesh:
         self.form.pb_check_mesh.setEnabled(bool(case_path) and os.path.exists(os.path.join(case_path, "surfaceMesh.vtk")))
 
         utility = CfdMesh.MESHERS[self.form.cb_utility.currentIndex()]
-        if utility == "snappyHexMesh":
-            self.form.snappySpecificProperties.setVisible(True)
-            self.form.NumberOfThreads_frame.setVisible(False)
-        else:
-            self.form.snappySpecificProperties.setVisible(False)
-            self.form.NumberOfThreads_frame.setVisible(True)
-
-        if utility == "snappyHexMesh" or utility == "cfMesh":
-            self.form.NumberOfProcesses_frame.setVisible(True)
-        else:
-            self.form.NumberOfProcesses_frame.setVisible(False)
+        self.form.snappySpecificProperties.setVisible(utility == "snappyHexMesh")
+        self.form.gmshSpecificProperties.setVisible(utility == "gmsh")
+        self.form.NumberOfThreads_frame.setVisible(utility != "snappyHexMesh")
+        self.form.NumberOfProcesses_frame.setVisible(utility in ("snappyHexMesh", "cfMesh"))
 
     def store(self):
         mesher_idx = self.form.cb_utility.currentIndex()
@@ -250,6 +251,10 @@ class TaskPanelCfdMesh:
 
         if self.mesh_obj.MeshUtility == 'snappyHexMesh':
             storeIfChanged(self.mesh_obj, 'PointInMesh', point_in_mesh)
+        elif self.mesh_obj.MeshUtility == 'gmsh':
+            storeIfChanged(self.mesh_obj, 'GmshSurfaceAlgorithm', self.form.cb_gmsh_surface.currentData())
+            storeIfChanged(self.mesh_obj, 'GmshVolumeAlgorithm', self.form.cb_gmsh_volume.currentData())
+            storeIfChanged(self.mesh_obj, 'GmshOptimizeNetgen', self.form.cb_gmsh_netgen.isChecked())
 
         self.mesh_obj.Proxy.cart_mesh = (
             CfdMeshTools.CfdMeshTools(self.mesh_obj) if self.mesh_obj.Part is not None else None)
@@ -282,20 +287,13 @@ class TaskPanelCfdMesh:
         if index < 0:
             return
         utility = CfdMesh.MESHERS[self.form.cb_utility.currentIndex()]
-        if utility == "snappyHexMesh":
-            self.form.snappySpecificProperties.setVisible(True)
-            self.form.NumberOfThreads_frame.setVisible(False)
-            if FreeCAD.GuiUp:
-                FreeCADGui.ActiveDocument.ActiveView.getSceneGraph().addChild(self.prev_point_node)
-        else:
-            self.form.snappySpecificProperties.setVisible(False)
-            self.form.NumberOfThreads_frame.setVisible(True)
-            if FreeCAD.GuiUp:
-                FreeCADGui.ActiveDocument.ActiveView.getSceneGraph().removeChild(self.prev_point_node)
-        if utility == "snappyHexMesh" or utility == "cfMesh":
-            self.form.NumberOfProcesses_frame.setVisible(True)
-        else:
-            self.form.NumberOfProcesses_frame.setVisible(False)
+        self.updateUI()
+        if FreeCAD.GuiUp:
+            scene_graph = FreeCADGui.ActiveDocument.ActiveView.getSceneGraph()
+            if utility == "snappyHexMesh":
+                scene_graph.addChild(self.prev_point_node)
+            else:
+                scene_graph.removeChild(self.prev_point_node)
 
     def pointInMeshChanged(self):
         if FreeCAD.GuiUp:

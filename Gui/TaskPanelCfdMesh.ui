@@ -337,6 +337,42 @@
     </widget>
    </item>
    <item>
+    <widget class="QGroupBox" name="gmshSpecificProperties">
+     <property name="title">
+      <string>Gmsh settings</string>
+     </property>
+     <layout class="QFormLayout" name="gmshSettingsLayout">
+      <item row="0" column="0">
+       <widget class="QLabel" name="labelGmshSurface">
+        <property name="text">
+         <string>Surface algorithm</string>
+        </property>
+       </widget>
+      </item>
+      <item row="0" column="1">
+       <widget class="QComboBox" name="cb_gmsh_surface"/>
+      </item>
+      <item row="1" column="0">
+       <widget class="QLabel" name="labelGmshVolume">
+        <property name="text">
+         <string>Volume algorithm</string>
+        </property>
+       </widget>
+      </item>
+      <item row="1" column="1">
+       <widget class="QComboBox" name="cb_gmsh_volume"/>
+      </item>
+      <item row="2" column="0" colspan="2">
+       <widget class="QCheckBox" name="cb_gmsh_netgen">
+        <property name="text">
+         <string>Optimize tetrahedra with Netgen</string>
+        </property>
+       </widget>
+      </item>
+     </layout>
+    </widget>
+   </item>
+   <item>
     <widget class="QFrame" name="parallel_frame">
      <property name="frameShape">
       <enum>QFrame::NoFrame</enum>

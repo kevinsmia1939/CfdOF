@@ -30,6 +30,7 @@ from FreeCAD import Units
 import os
 import tempfile
 from CfdOF import CfdTools
+from CfdOF.Mesh import CfdMesh
 import math
 import MeshPart
 from CfdOF.TemplateBuilder import TemplateBuilder
@@ -777,6 +778,11 @@ class CfdMeshTools:
                 for e in self.ele_length_map:
                     ele_nodes = (''.join((str(n+1) + ', ') for n in self.ele_node_map[e])).rstrip(', ')
                     self.gmsh_settings['NodeMap'][e] = ele_nodes
+            self.gmsh_settings['SurfaceAlgorithm'] = CfdMesh.GMSH_SURFACE_ALGORITHMS[
+                self.mesh_obj.GmshSurfaceAlgorithm]
+            self.gmsh_settings['VolumeAlgorithm'] = CfdMesh.GMSH_VOLUME_ALGORITHMS[
+                self.mesh_obj.GmshVolumeAlgorithm]
+            self.gmsh_settings['OptimizeNetgen'] = int(self.mesh_obj.GmshOptimizeNetgen)
             self.gmsh_settings['ClMax'] = self.clmax
             self.gmsh_settings['ClMin'] = self.clmin
             sols = (''.join((str(n+1) + ', ') for n in range(len(self.part_obj.Shape.Solids)))).rstrip(', ')
