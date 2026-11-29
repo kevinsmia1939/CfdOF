@@ -1,0 +1,19 @@
+%{%(solver/SolverName%)
+%:MPPICFoam
+%{%(mppic/VolumeInjection%)
+%:False
+%[_header%]
+FoamFile
+{
+    version 2.0;
+    format ascii;
+    class vectorField;
+    object mppicInjectionPoints;
+}
+
+%(mppic/Count%)
+(
+%(mppic/Positions%)
+)
+%}
+%}

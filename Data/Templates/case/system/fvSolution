@@ -165,6 +165,16 @@ potentialFlow
 solvers
 {
 %{%(solver/SolverName%)
+%:MPPICFoam
+    kinematicCloud:alpha
+    {
+        solver           PCG;
+        preconditioner   DIC;
+        tolerance        1e-10;
+        relTol           0;
+    }
+%}
+%{%(solver/SolverName%)
 %:hisa
 %:default
     "(p|p_rgh|pcorr)"
@@ -198,6 +208,8 @@ solvers
 %}
 
 %{%(solver/SolverName%)
+%:MPPICFoam
+    "U[.]carrier(Final)?"
 %:SRFSimpleFoam
     Urel
 %:default
@@ -212,15 +224,20 @@ solvers
     }
 
 %{%(solver/SolverName%)
+%:MPPICFoam
 %:SRFSimpleFoam
     UrelFinal
-%:default
-    UFinal
-%}
     {
         $U;
         relTol           0;
     }
+%:default
+    UFinal
+    {
+        $U;
+        relTol           0;
+    }
+%}
 
 %}
 %{%(solver/SolverName%)

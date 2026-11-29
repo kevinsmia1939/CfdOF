@@ -77,7 +77,12 @@ momentumSource
     {
         selectionMode   all;
         cellZone        all; // for the foundation version
+%{%(solver/SolverName%)
+%:MPPICFoam
+        fields          (U.carrier);
+%:default
         fields          (U);
+%}
         direction       (%(meanVelocityForce/Direction%));
         Ubar            (%(meanVelocityForce/Ubar%));
         relaxation      %(meanVelocityForce/Relaxation%);
@@ -110,7 +115,12 @@ momentumSource
     {
         selectionMode   cellZone;
         cellZone        %(0%);
+%{%(solver/SolverName%)
+%:MPPICFoam
+        fields          (U.carrier);
+%:default
         fields          (U);
+%}
         direction       (%(meanVelocityForceCellZones/%(1%)/Direction%));
         Ubar            (%(meanVelocityForceCellZones/%(1%)/Ubar%));
         relaxation      %(meanVelocityForceCellZones/%(1%)/Relaxation%);

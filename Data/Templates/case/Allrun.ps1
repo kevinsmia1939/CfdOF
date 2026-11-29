@@ -36,6 +36,19 @@ if ( !$Env:FOAM_API -and $Env:WM_PROJECT_VERSION -notlike "v*" )
 }
 
 %}
+%{%(solver/SolverName%)
+%:MPPICFoam
+if (!(Get-Command -ErrorAction SilentlyContinue MPPICFoam))
+{
+    throw "MPPICFoam is unavailable in the selected OpenFOAM installation."
+}
+
+%}
+%{%(mppicCarrierForce%)
+%:True
+throw "MPPICFoam with carrier forcing requires the OpenCFD source and wmake in a Linux environment."
+
+%}
 # Copy mesh from mesh case dir if available
 $MESHDIR = "%(meshDir%)"
 if( Test-Path -PathType Leaf $MESHDIR/constant/polyMesh/faces )
@@ -226,9 +239,18 @@ $PNAME = "p"
 %}
 
 %}
+%{%(mppic/VolumeInjection%)
+%:True
+runCommand topoSet -dict system/topoSetMppicVolumeDict
+
+%}
 %{%(solver/Parallel%)
 %:True
 # Parallel decomposition
+%{%(mppicParallelAmi%)
+%:True
+runCommand topoSet -dict system/topoSetMppicAmiDict
+%}
 runCommand decomposePar -force
 
 # Pick up number of parallel processes

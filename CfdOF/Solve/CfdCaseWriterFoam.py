@@ -36,7 +36,9 @@ from CfdOF.TemplateBuilder import TemplateBuilder
 from CfdOF.CfdTools import cfdMessage
 from CfdOF.Mesh import CfdMeshTools
 from CfdOF.Mesh import CfdDynamicMeshRefinement
+from CfdOF.Solve import CfdMppic
 from CfdOF.Solve.CfdSolidMaterial import CfdSolidMaterial
+from CfdOF.Solve.VelocityExpression import compileVelocityExpression, legacySineExpression
 
 
 def _shape_from_object_subshape(obj, sub_shape_name):
@@ -70,7 +72,6 @@ def _faces_from_shape_refs(shape_refs):
         else:
             faces.extend(shape_obj.Shape.Faces)
     return faces
-
 
 class CfdCaseWriterFoam:
     def __init__(self, analysis_obj):
@@ -328,6 +329,9 @@ class CfdCaseWriterFoam:
         if self.progressCallback:
             self.progressCallback("Matching boundary conditions ...")
         self.setupPatchNames()
+        self.settings['mppicParallelAmi'] = (
+            self.settings['solver']['SolverName'] == 'MPPICFoam' and
+            self.settings['solver']['Parallel'] and bool(self.settings['createPeriodics']))
 
         TemplateBuilder(self.case_folder, self.template_path, self.settings)
         if self.getSolverName() == 'chtMultiRegionSimpleFoam':
@@ -376,6 +380,16 @@ class CfdCaseWriterFoam:
         Solver name is selected based on selected physics. This should only be extended as additional physics are
         included.
         """
+        if getattr(self.getMppicSettingsObject(), 'MppicEnabled', False):
+            physics = self.physics_model
+            if (physics.Phase, physics.Flow, physics.Time, physics.Turbulence) != (
+                    'Single', 'Isothermal', 'Transient', 'Laminar') or len(self.material_objs) != 1:
+                raise ValueError("MPPICFoam requires one carrier fluid with transient, isothermal, laminar physics.")
+            conflicts = self.getMppicConflicts()
+            if conflicts:
+                raise ValueError("The current MPPICFoam setup does not support: " + "; ".join(conflicts) + ".")
+            return 'MPPICFoam'
+
         solver = None
         if self.physics_model.Phase == 'Single':
             if len(self.material_objs) == 1:
@@ -430,12 +444,51 @@ class CfdCaseWriterFoam:
                 len(self.material_objs)))
         return solver
 
+    def getMppicConflicts(self):
+        conflicts = []
+        if self.physics_model.SRFModelEnabled:
+            conflicts.append("single rotating reference frame (SRF)")
+
+        groups = (
+            ("porous zone", self.porous_zone_objs),
+            ("porous baffle", (b for b in self.bc_group
+                               if b.BoundaryType == 'baffle' and b.BoundarySubType == 'porousBaffle')),
+            ("dynamic mesh refinement", (self.dynamic_mesh_refinement_obj,) if self.dynamic_mesh_refinement_obj else ()),
+            ("initialisation zone", self.initialisation_zone_objs),
+            ("scalar transport", self.scalar_transport_objs),
+            ("reporting function", self.reporting_functions),
+        )
+        for description, objects in groups:
+            conflicts.extend(f"{description} '{obj.Label}'" for obj in objects)
+        if self.settings:
+            conflicts.extend(f"moving mesh region '{name}'" for name in self.settings.get('MovingMeshRegions', {}))
+        return conflicts
+
+    def getMppicSettingsObject(self):
+        analysis = getattr(self, 'analysis_obj', None)
+        if analysis is not None:
+            obj = CfdMppic.getMppicObject(analysis)
+            if obj is not None:
+                return obj
+        # Cases saved before the particle setup had a tree object stored these on the solver.
+        return getattr(self, 'solver_obj', None)
+
     def processSolverSettings(self):
         solver_settings = self.settings['solver']
         if solver_settings['Parallel']:
             if solver_settings['ParallelCores'] < 2:
                 solver_settings['ParallelCores'] = 2
         solver_settings['SolverName'] = self.getSolverName()
+        if solver_settings['SolverName'] == 'MPPICFoam':
+            particles = CfdTools.propsToDict(self.getMppicSettingsObject())
+            if particles['MppicInjectionTime'] >= solver_settings['EndTime']:
+                raise ValueError("MPPICFoam injection time must be before the simulation end time.")
+            self.settings['mppic'] = dict(particles, **CfdMppic.particleSettings(particles))
+            self.settings['mppicCarrierForce'] = bool(
+                self.mean_velocity_force_obj or self.mean_velocity_force_cellzone_objs)
+            # potentialFoam uses the ungrouped U field; use the selected initial fields here.
+            self.settings['initialValues']['PotentialFlow'] = False
+            self.settings['initialValues']['PotentialFlowP'] = False
 
     def processSystemSettings(self):
         installation_path = CfdTools.getFoamDir()
@@ -703,7 +756,7 @@ class CfdCaseWriterFoam:
                         raise RuntimeError(str(bc['DirectionFace']) + ", specified for velocity direction in boundary '" + bc_name + "', is not a valid, planar face.")
                     else:
                         raise RuntimeError(str("No face specified for velocity direction in boundary '" + bc_name + "'"))
-            if settings['solver']['SolverName'] in ['simpleFoam', 'porousSimpleFoam', 'pimpleFoam', 'SRFSimpleFoam']:
+            if settings['solver']['SolverName'] in ['simpleFoam', 'porousSimpleFoam', 'pimpleFoam', 'SRFSimpleFoam', 'MPPICFoam']:
                 bc['KinematicPressure'] = bc['Pressure']/settings['fluidProperties'][0]['Density']
 
             if bc['PorousBaffleMethod'] == 'porousScreen':
@@ -950,7 +1003,7 @@ class CfdCaseWriterFoam:
         # Incompressible solvers work in kinematic pressure. This must be derived
         # after the 'Copy pressure' block above, so that an outlet-derived
         # Pressure (UseOutletPValue) is reflected in the initial field.
-        if settings['solver']['SolverName'] in ['simpleFoam', 'porousSimpleFoam', 'pimpleFoam', 'SRFSimpleFoam']:
+        if settings['solver']['SolverName'] in ['simpleFoam', 'porousSimpleFoam', 'pimpleFoam', 'SRFSimpleFoam', 'MPPICFoam']:
             mat_prop = settings['fluidProperties'][0]
             initial_values['KinematicPressure'] = initial_values['Pressure'] / mat_prop['Density']
 
@@ -1283,17 +1336,20 @@ class CfdCaseWriterFoam:
             settings['zonesPresent'] = True
 
     def processSineMeanVelocityForce(self, force):
-        if self.settings['solver']['SolverName'] != 'pimpleFoam':
+        if self.settings['solver']['SolverName'] not in ('pimpleFoam', 'MPPICFoam'):
             raise ValueError("Sine-wave mean velocity force requires a transient incompressible analysis.")
-        average = force['SineAverageVelocity']
-        amplitude = force['SineAmplitude']
-        frequency = force['SineFrequency']
         direction_length = math.hypot(*force['Direction'])
         if not math.isfinite(direction_length) or direction_length == 0:
             raise ValueError("Enter a nonzero direction for the sine wave.")
-        if (not all(map(math.isfinite, (average, amplitude, frequency))) or
-                amplitude < 0 or frequency <= 0):
-            raise ValueError("Enter a finite average velocity, a nonnegative amplitude and a positive frequency.")
+        expression = force.get('SineVelocityExpression')
+        if not expression:
+            average = force['SineAverageVelocity']
+            amplitude = force['SineAmplitude']
+            frequency = force['SineFrequency']
+            if not all(map(math.isfinite, (average, amplitude, frequency))) or amplitude < 0 or frequency <= 0:
+                raise ValueError("Enter a finite average velocity, a nonnegative amplitude and a positive frequency.")
+            expression = legacySineExpression(average, amplitude, frequency)
+        force['SineExpressionCode'] = compileVelocityExpression(expression)
         force['SineEnabled'] = True
         force['SineDirection'] = tuple(component / direction_length for component in force['Direction'])
 
@@ -1331,7 +1387,7 @@ class CfdCaseWriterFoam:
                             sum_alpha += alpha
                     z['VolumeFractions'] = alphas_new
         
-            if settings['solver']['SolverName'] in ['simpleFoam', 'porousSimpleFoam', 'pimpleFoam', 'SRFSimpleFoam']:
+            if settings['solver']['SolverName'] in ['simpleFoam', 'porousSimpleFoam', 'pimpleFoam', 'SRFSimpleFoam', 'MPPICFoam']:
                 if 'Pressure' in z:
                     z['KinematicPressure'] = z['Pressure']/settings['fluidProperties'][0]['Density']
 

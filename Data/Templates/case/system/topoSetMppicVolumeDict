@@ -1,0 +1,24 @@
+%{%(mppic/VolumeInjection%)
+%:True
+%[_header%]
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      topoSetMppicVolumeDict;
+}
+
+actions
+(
+    { name mppicAllCells; type cellSet; action clear; }
+    { name mppicAllCells; type cellSet; action invert; }
+    {
+        name mppicFluidVolume;
+        type cellZoneSet;
+        action new;
+        source setToCellZone;
+        set mppicAllCells;
+    }
+);
+%}

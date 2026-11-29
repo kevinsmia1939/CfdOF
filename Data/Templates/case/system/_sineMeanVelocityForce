@@ -16,11 +16,13 @@
 %:cellZone
         cellZone        %(3%);
 %}
+%{%(solver/SolverName%)
+%:MPPICFoam
+        fields          (U.carrier);
+%:default
         fields          (U);
+%}
         direction       (%(%(2%)/SineDirection%));
-        average         %(%(2%)/SineAverageVelocity%);
-        amplitude       %(%(2%)/SineAmplitude%);
-        frequency       %(%(2%)/SineFrequency%);
         relaxation      %(%(2%)/Relaxation%);
 
 %[system/_sineMeanVelocityForceCode%]

@@ -12,7 +12,7 @@ FoamFile
 // * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
 
 %{%(solver/SolverName%)
-%:simpleFoam porousSimpleFoam pimpleFoam SRFSimpleFoam
+%:simpleFoam porousSimpleFoam pimpleFoam SRFSimpleFoam MPPICFoam
 dimensions      [0 2 -2 0 0 0 0];
 
 internalField   uniform %(initialValues/KinematicPressure%);
@@ -69,6 +69,11 @@ boundaryField
         value       uniform %(boundaries/%(0%)/Pressure%);
 %:default
         type        totalPressure;
+%{%(solver/SolverName%)
+%:MPPICFoam
+        U           U.carrier;
+        phi         phi.carrier;
+%}
         p0          uniform %(boundaries/%(0%)/KinematicPressure%);
         value       $internalField;
 %}
@@ -118,6 +123,11 @@ boundaryField
         T           %(boundaries/%(0%)/Temperature%);
 %:default
         type        totalPressure;
+%{%(solver/SolverName%)
+%:MPPICFoam
+        U           U.carrier;
+        phi         phi.carrier;
+%}
         p0          uniform %(boundaries/%(0%)/KinematicPressure%);
 %}
         value       $internalField;
@@ -161,6 +171,11 @@ boundaryField
         T           %(boundaries/%(0%)/Temperature%);
 %:default
         type        totalPressure;
+%{%(solver/SolverName%)
+%:MPPICFoam
+        U           U.carrier;
+        phi         phi.carrier;
+%}
         p0          uniform %(boundaries/%(0%)/KinematicPressure%);
 %}
         value       $internalField;

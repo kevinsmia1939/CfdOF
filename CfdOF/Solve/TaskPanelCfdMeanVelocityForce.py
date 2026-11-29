@@ -9,6 +9,7 @@ from FreeCAD import Units
 from CfdOF import CfdTools, CfdFaceSelectWidget
 from CfdOF.CfdTools import setQuantity, getMeshObject, getQuantity, if2Float, makeShapeFromReferences, storeIfChanged
 from CfdOF.Solve.CfdMeanVelocityForce import VELOCITY_PROFILES
+from CfdOF.Solve.VelocityExpression import compileVelocityExpression, legacySineExpression
 
 if FreeCAD.GuiUp:
     import FreeCADGui
@@ -17,7 +18,6 @@ if FreeCAD.GuiUp:
     from pivy import coin
 
 SELECTION_MODE_LABELS = ["all", "cellZone"]
-SINE_PROPERTIES = ("SineAverageVelocity", "SineAmplitude", "SineFrequency")
 
 
 class TaskPanelCfdMeanVelocityForce:
@@ -75,8 +75,11 @@ class TaskPanelCfdMeanVelocityForce:
         setQuantity(self.form.inputUbarZ, Units.Quantity("{} mm/s".format(float(self.obj.Ubar.z) * 1000.0)))
 
         self.form.comboVelocityProfile.setCurrentIndex(VELOCITY_PROFILES.index(self.obj.VelocityProfile))
-        for name in SINE_PROPERTIES:
-            setQuantity(getattr(self.form, 'input' + name), getattr(self.obj, name))
+        expression = self.obj.SineVelocityExpression or legacySineExpression(
+            float(self.obj.SineAverageVelocity.getValueAs('m/s')),
+            float(self.obj.SineAmplitude.getValueAs('m/s')),
+            float(self.obj.SineFrequency.getValueAs('Hz')))
+        self.form.inputSineVelocityExpression.setText(expression)
 
         setQuantity(self.form.inputRelaxation, Units.Quantity(self.obj.Relaxation))
 
@@ -86,9 +89,8 @@ class TaskPanelCfdMeanVelocityForce:
         sine = self.form.comboVelocityProfile.currentIndex() == 1
         for name in ('labelUbar', 'inputUbarX', 'inputUbarY', 'inputUbarZ'):
             getattr(self.form, name).setVisible(not sine)
-        for name in SINE_PROPERTIES:
-            getattr(self.form, 'label' + name).setVisible(sine)
-            getattr(self.form, 'input' + name).setVisible(sine)
+        self.form.labelSineVelocityExpression.setVisible(sine)
+        self.form.inputSineVelocityExpression.setVisible(sine)
         if FreeCAD.GuiUp:
             self.updateArrowData()
 
@@ -136,13 +138,9 @@ class TaskPanelCfdMeanVelocityForce:
                     raise ValueError("Sine-wave mean velocity force requires a transient incompressible analysis.")
                 if not math.isfinite(direction.Length) or direction.Length == 0:
                     raise ValueError("Enter a nonzero direction for the sine wave.")
-                for name, unit in zip(SINE_PROPERTIES, ('m/s', 'm/s', 'Hz')):
-                    quantity = getQuantity(getattr(self.form, 'input' + name))
-                    value = float(Units.Quantity(quantity).getValueAs(unit))
-                    if not math.isfinite(value) or (name == 'SineAmplitude' and value < 0) or (
-                            name == 'SineFrequency' and value <= 0):
-                        raise ValueError("Enter a finite average velocity, a nonnegative amplitude and a positive frequency.")
-                    values[name] = quantity
+                expression = self.form.inputSineVelocityExpression.text().strip()
+                compileVelocityExpression(expression)
+                values['SineVelocityExpression'] = expression
             else:
                 values['Ubar'] = FreeCAD.Vector(
                     self._toMS(self.form.inputUbarX, 'Ubar X'),

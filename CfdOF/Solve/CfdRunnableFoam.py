@@ -111,6 +111,8 @@ class CfdRunnableFoam(CfdRunnable):
         self.UyResiduals = []
         self.UzResiduals = []
         self.pResiduals = []
+        self.cloudAlphaResiduals = []
+        self.cloudAlphaTimes = []
         self.rhoResiduals = []
         self.EResiduals = []
         self.kResiduals = []
@@ -186,10 +188,11 @@ class CfdRunnableFoam(CfdRunnable):
 
         return cmd
 
-    def processOutput(self, text):
-        log_lines = text.split('\n')[:-1]
+    def processResidualOutput(self, text):
         prev_niter = self.niter
-        for line in log_lines:
+        previous_residual_count = sum(map(len, (self.UxResiduals, self.UyResiduals, self.UzResiduals,
+                                              self.pResiduals, self.cloudAlphaResiduals)))
+        for line in text.splitlines():
             line = line.rstrip()
             split = line.split()
 
@@ -227,12 +230,17 @@ class CfdRunnableFoam(CfdRunnable):
                         self.time[-(self.latest_outer_iter-i)] = self.prev_time + (
                             self.latest_time-self.prev_time)*((i+1)/self.prev_num_outer_iters)
 
-            if "Ux," in split and self.niter > len(self.UxResiduals):
+            if ("Ux," in split or "U.carrierx," in split) and self.niter > len(self.UxResiduals):
                 self.UxResiduals.append(float(split[7].split(',')[0]))
-            if "Uy," in split and self.niter > len(self.UyResiduals):
+            if ("Uy," in split or "U.carriery," in split) and self.niter > len(self.UyResiduals):
                 self.UyResiduals.append(float(split[7].split(',')[0]))
-            if "Uz," in split and self.niter > len(self.UzResiduals):
+            if ("Uz," in split or "U.carrierz," in split) and self.niter > len(self.UzResiduals):
                 self.UzResiduals.append(float(split[7].split(',')[0]))
+            if ("kinematicCloud:alpha," in split and self.niter and
+                    (not self.cloudAlphaTimes or self.cloudAlphaTimes[-1] != self.latest_time)):
+                # Packing is solved once per timestep, before the carrier PIMPLE iterations.
+                self.cloudAlphaTimes.append(self.latest_time)
+                self.cloudAlphaResiduals.append(float(split[7].split(',')[0]))
             if "p," in split and self.niter > len(self.pResiduals):
                 self.pResiduals.append(float(split[7].split(',')[0]))
             if "p_rgh," in split and self.niter > len(self.pResiduals):
@@ -260,20 +268,27 @@ class CfdRunnableFoam(CfdRunnable):
                 self.ReThetatResiduals.append(float(split[7].split(',')[0]))
 
         # Update plots
-        if self.niter > 1 and self.niter > prev_niter:
+        has_new_residuals = previous_residual_count != sum(map(len, (
+            self.UxResiduals, self.UyResiduals, self.UzResiduals, self.pResiduals, self.cloudAlphaResiduals)))
+        if self.niter and (self.niter > prev_niter or has_new_residuals):
             self.solver.Proxy.residual_plotter.updateValues(self.time, OrderedDict([
                 ('$\\rho$', self.rhoResiduals),
                 ('$U_x$', self.UxResiduals),
                 ('$U_y$', self.UyResiduals),
                 ('$U_z$', self.UzResiduals),
                 ('$p$', self.pResiduals),
+                ('Particle packing alpha', self.cloudAlphaResiduals),
                 ('$E$', self.EResiduals),
                 ('$k$', self.kResiduals),
                 ('$\\epsilon$', self.epsilonResiduals),
                 ('$\\tilde{\\nu}$', self.nuTildaResiduals),
                 ('$\\omega$', self.omegaResiduals),
                 ('$\\gamma$', self.gammaIntResiduals),
-                ('$Re_{\\theta}$', self.ReThetatResiduals)]))
+                ('$Re_{\\theta}$', self.ReThetatResiduals)]),
+                series_times={'Particle packing alpha': self.cloudAlphaTimes})
+
+    def processOutput(self, text):
+        self.processResidualOutput(text)
 
         # postProcessing readers
         for r in self.postproc_readers:

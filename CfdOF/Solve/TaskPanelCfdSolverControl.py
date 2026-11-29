@@ -30,6 +30,7 @@ import FreeCAD
 from CfdOF import CfdTools
 import os
 import os.path
+import shutil
 import time
 from CfdOF.CfdConsoleProcess import CfdConsoleProcess
 from CfdOF.Solve import CfdSolverFoam
@@ -373,6 +374,17 @@ class TaskPanelCfdSolverControl:
 
     def openResidualPlot(self):
         plotter = self.solver_object.Proxy.residual_plotter
+        if (not plotter.values.get('Particle packing alpha') and
+                self.solver_object.Proxy.solver_process.state() != QtCore.QProcess.ProcessState.Running):
+            case_path = os.path.join(self.working_dir, self.solver_object.InputCaseName)
+            try:
+                with open(os.path.join(case_path, 'log.MPPICFoam'), encoding='utf-8', errors='replace') as log:
+                    text = log.read()
+            except OSError:
+                pass
+            else:
+                self.solver_runner.initResiduals()
+                self.solver_runner.processResidualOutput(text)
         if not plotter.times or not any(plotter.values.values()):
             self.consoleMessage("No residual data available to plot", 'Error')
             return
@@ -384,6 +396,11 @@ class TaskPanelCfdSolverControl:
         case_path = os.path.abspath(os.path.join(self.working_dir, self.solver_object.InputCaseName))
         script_name = "pvScript.py"
         try:
+            if (os.path.isfile(os.path.join(case_path, "0", "U.carrier")) and
+                    os.path.isfile(os.path.join(case_path, "constant", "kinematicCloudProperties"))):
+                script_name = "pvScriptMppic.py"
+                source = os.path.join(CfdTools.getModulePath(), "Data", "Templates", "case", "_pvScriptMppic.py")
+                shutil.copyfile(source, os.path.join(case_path, script_name))
             CfdTools.startParaview(case_path, script_name, self.consoleMessage)
         finally:
             QApplication.restoreOverrideCursor()

@@ -1,0 +1,28 @@
+%{%(mppicParallelAmi%)
+%:True
+%[_header%]
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      topoSetMppicAmiDict;
+}
+
+actions
+(
+    {
+        name    mppicAmiFaces;
+        type    faceSet;
+        action  new;
+        source  patchToFace;
+        patches
+        (
+%{%(createPeriodics%)
+            %(0%)_master
+            %(0%)_slave
+%}
+        );
+    }
+);
+%}

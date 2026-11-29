@@ -12,6 +12,24 @@ numberOfSubdomains  %(solver/ParallelCores%);
 
 method              scotch;
 
+%{%(mppicParallelAmi%)
+%:True
+constraints
+{
+    carrierAmiRank
+    {
+        type singleProcessorFaceSets;
+        sets ((mppicAmiFaces -1));
+    }
+%{%(bafflesPresent%)
+%:True
+    preserveBaffles
+    {
+        type preserveBaffles;
+    }
+%}
+}
+%:default
 %{%(bafflesPresent%)
 %:True
 constraints
@@ -51,6 +69,7 @@ constraints
     }
 %}
 }
+%}
 %}
 %}
 %}

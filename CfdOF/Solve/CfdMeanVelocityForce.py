@@ -121,6 +121,15 @@ class CfdMeanVelocityForce:
             "Mean velocity force",
             QT_TRANSLATE_NOOP("App::Property", "Target velocity profile"),
         )
+        addObjectProperty(
+            obj,
+            "SineVelocityExpression",
+            "",
+            "App::PropertyString",
+            "Mean velocity force",
+            QT_TRANSLATE_NOOP("App::Property", "Velocity formula in m/s, with solver time t in seconds"),
+        )
+        # Keep the original quantities for documents and macros that predate the formula.
         for name, default, description in (
             ("SineAverageVelocity", "0 m/s", QT_TRANSLATE_NOOP("App::Property", "Average velocity")),
             ("SineAmplitude", "0 m/s", QT_TRANSLATE_NOOP("App::Property", "Velocity amplitude")),

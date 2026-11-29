@@ -58,6 +58,7 @@ class TimePlot:
         self.just_initialised = False
         self.times = []
         self.values = {}
+        self.series_times = {}
         self.transient = False
         self.ax_lim = 0
 
@@ -72,16 +73,18 @@ class TimePlot:
     def figureClosed(self):
         self.fig = None
 
-    def updateValues(self, times, values):
+    def updateValues(self, times, values, series_times=None):
         self.updated = True
         self.times = times
         self.values = values
+        self.series_times = series_times or {}
 
     def reInitialise(self, analysis_obj):
         phys_model = CfdTools.getPhysicsModel(analysis_obj)
         solver_obj = CfdTools.getSolver(analysis_obj)
         self.transient = (phys_model.Time == 'Transient')
         self.values = {}
+        self.series_times = {}
         self.ax_lim = 100*solver_obj.TimeStep.getValueAs(Units.TimeSpan).Value if self.transient else 100
 
     def refresh(self):
@@ -100,8 +103,11 @@ class TimePlot:
             last_values_min = 1e-2
             for k in self.values:
                 if self.values[k]:
-                    ax.plot(self.times[0:len(self.values[k])], self.values[k], label=k, linewidth=1)
-                    last_values_min = min([last_values_min]+self.values[k][1:-1])
+                    values = self.values[k]
+                    times = self.series_times.get(k, self.times)
+                    ax.plot(times[:len(values)], values, label=k, linewidth=1)
+                    last_values_min = min(last_values_min, min(
+                        (x for x in values[1:-1] if x > 0 and math.isfinite(x)), default=last_values_min))
 
             ax.grid()
             if self.is_logarithmic:

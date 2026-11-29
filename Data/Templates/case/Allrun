@@ -4,7 +4,7 @@ runParallel()
 {
     nproc="$1"
     shift
-    exe="$(which $1)"
+    exe="$(command -v "$1")"
     sol=$(basename -- "$1")
     sol="${sol%.*}"
     shift
@@ -83,6 +83,21 @@ runCommand rm -f constant/%(multiRegionFluidNames/%(0%)%)/fvOptions system/%(mul
 %}
 runCommand cp -r "system/chtVariants/$CHT_VARIANT/constant/." constant/
 runCommand cp -r "system/chtVariants/$CHT_VARIANT/system/." system/
+
+%}
+%{%(solver/SolverName%)
+%:MPPICFoam
+if ! command -v MPPICFoam >/dev/null 2>&1
+then
+    echo "MPPICFoam is unavailable in the selected OpenFOAM installation." >&2
+    exit 1
+fi
+
+%}
+%{%(mppicCarrierForce%)
+%:True
+runCommand python3 system/buildMppicCarrierSolver.py
+MPPIC_SOLVER="$PWD/system/mppicCarrierSolver/bin/MPPICFoam"
 
 %}
 # Copy mesh from mesh case dir if available
@@ -307,6 +322,11 @@ PNAME=p
 %}
 
 %}
+%{%(mppic/VolumeInjection%)
+%:True
+runCommand topoSet -dict system/topoSetMppicVolumeDict
+
+%}
 %{%(solver/Parallel%)
 %:True
 %{%(multiRegionEnabled%)
@@ -319,6 +339,10 @@ done
 runCommand decomposePar -allRegions -force
 %:False
 # Parallel decomposition
+%{%(mppicParallelAmi%)
+%:True
+runCommand topoSet -dict system/topoSetMppicAmiDict
+%}
 runCommand decomposePar -force
 %}
 
@@ -407,10 +431,20 @@ else
     runParallel $NPROC chtMultiRegionSimpleFoam
 fi
 %:default
+%{%(mppicCarrierForce%)
+%:True
+    runParallel $NPROC "$MPPIC_SOLVER"
+%:default
     runParallel $NPROC %(solver/SolverName%)
 %}
+%}
 else
+%{%(mppicCarrierForce%)
+%:True
+    runParallel $NPROC "$MPPIC_SOLVER"
+%:default
     runParallel $NPROC %(solver/SolverName%)
+%}
 fi
 %:False
 %{%(dynamicMeshEnabled%)
@@ -478,9 +512,19 @@ else
     runCommand chtMultiRegionSimpleFoam
 fi
 %:default
+%{%(mppicCarrierForce%)
+%:True
+    runCommand "$MPPIC_SOLVER"
+%:default
     runCommand %(solver/SolverName%)
 %}
+%}
 else
+%{%(mppicCarrierForce%)
+%:True
+    runCommand "$MPPIC_SOLVER"
+%:default
     runCommand %(solver/SolverName%)
+%}
 fi
 %}

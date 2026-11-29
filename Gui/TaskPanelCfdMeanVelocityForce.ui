@@ -105,55 +105,30 @@
        </widget>
       </item>
       <item row="4" column="0">
-       <widget class="QLabel" name="labelSineAverageVelocity">
+       <widget class="QLabel" name="labelSineVelocityExpression">
         <property name="text">
-         <string>Average velocity</string>
+         <string>Velocity formula (m/s)</string>
         </property>
        </widget>
       </item>
       <item row="4" column="1" colspan="3">
-       <widget class="Gui::InputField" name="inputSineAverageVelocity">
-        <property name="unit" stdset="0">
-         <string notr="true">mm/s</string>
+       <widget class="QLineEdit" name="inputSineVelocityExpression">
+        <property name="placeholderText">
+         <string>5 + 3*sin(2*pi*t)</string>
+        </property>
+        <property name="toolTip">
+         <string>Use t for solver time in seconds. Angles are in radians. The result is in metres per second.</string>
         </property>
        </widget>
       </item>
       <item row="5" column="0">
-       <widget class="QLabel" name="labelSineAmplitude">
-        <property name="text">
-         <string>Amplitude</string>
-        </property>
-       </widget>
-      </item>
-      <item row="5" column="1" colspan="3">
-       <widget class="Gui::InputField" name="inputSineAmplitude">
-        <property name="unit" stdset="0">
-         <string notr="true">mm/s</string>
-        </property>
-       </widget>
-      </item>
-      <item row="6" column="0">
-       <widget class="QLabel" name="labelSineFrequency">
-        <property name="text">
-         <string>Frequency</string>
-        </property>
-       </widget>
-      </item>
-      <item row="6" column="1" colspan="3">
-       <widget class="Gui::InputField" name="inputSineFrequency">
-        <property name="unit" stdset="0">
-         <string notr="true">Hz</string>
-        </property>
-       </widget>
-      </item>
-      <item row="7" column="0">
        <widget class="QLabel" name="labelRelaxation">
         <property name="text">
          <string>Relaxation</string>
         </property>
        </widget>
       </item>
-      <item row="7" column="1" colspan="3">
+      <item row="5" column="1" colspan="3">
        <widget class="Gui::InputField" name="inputRelaxation">
         <property name="unit" stdset="0">
          <string notr="true">1</string>

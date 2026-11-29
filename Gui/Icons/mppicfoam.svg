@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+  <title>MPPICFoam particle transport</title>
+  <defs>
+    <linearGradient id="flow" x2="0" y2="1">
+      <stop stop-color="#8ccbf2"/>
+      <stop offset="1" stop-color="#2781b9"/>
+    </linearGradient>
+    <linearGradient id="particle" x2="0" y2="1">
+      <stop stop-color="#ffdf83"/>
+      <stop offset="1" stop-color="#e69226"/>
+    </linearGradient>
+  </defs>
+  <path d="M5 28h36V17l18 15-18 15V36H5z"
+        fill="url(#flow)" stroke="#1b4264" stroke-width="3" stroke-linejoin="round"/>
+  <g fill="url(#particle)" stroke="#73401b" stroke-width="2.5">
+    <circle cx="13" cy="16" r="6"/>
+    <circle cx="29" cy="18" r="5"/>
+    <circle cx="21" cy="48" r="7"/>
+    <circle cx="38" cy="51" r="4.5"/>
+  </g>
+</svg>

@@ -1,7 +1,7 @@
         codeInclude
         #{
             #include "IOdictionary.H"
-            #include "mathematicalConstants.H"
+            #include <cmath>
         #};
 
         localCode
@@ -84,13 +84,12 @@
             }
 
             const vector direction(coeffs_.get<vector>("direction"));
-            const scalar average = coeffs_.get<scalar>("average");
-            const scalar amplitude = coeffs_.get<scalar>("amplitude");
-            const scalar frequency = coeffs_.get<scalar>("frequency");
-            const scalar target = average + amplitude*sin
-            (
-                constant::mathematical::twoPi*frequency*mesh_.time().value()
-            );
+            const scalar t = mesh_.time().value();
+            const scalar target = %(%(2%)/SineExpressionCode%);
+            if (!std::isfinite(target))
+            {
+                FatalErrorInFunction << "Non-finite target velocity at t = " << t << exit(FatalError);
+            }
 
             scalar sumVelocity = 0;
             scalar sumResponse = 0;

@@ -1,0 +1,117 @@
+%{%(solver/SolverName%)
+%:MPPICFoam
+%[_header%]
+FoamFile
+{
+    version 2.0;
+    format ascii;
+    class dictionary;
+    object kinematicCloudProperties;
+}
+
+solution
+{
+    active true;
+    coupled true;
+    transient true;
+    cellValueSourceCorrection false;
+    maxCo 0.3;
+    averagingMethod dual;
+
+    interpolationSchemes
+    {
+        rho.carrier cell;
+        U.carrier cellPoint;
+        mu.carrier cell;
+    }
+
+    integrationSchemes
+    {
+        U Euler;
+    }
+
+    sourceTerms
+    {
+        schemes
+        {
+            U semiImplicit 1;
+        }
+    }
+}
+
+constantProperties
+{
+    rho0 %(mppic/MppicDensity%);
+    alphaMax %(mppic/MppicPackingFraction%);
+}
+
+subModels
+{
+    particleForces
+    {
+        sphereDrag;
+        gravity;
+    }
+
+    injectionModels
+    {
+        points
+        {
+%{%(mppic/VolumeInjection%)
+%:True
+            type cellZoneInjection;
+            cellZone mppicFluidVolume;
+            numberDensity %(mppic/ParcelNumberDensity%);
+            massTotal 0; // Required by the dictionary; fixed parcel weight determines the mass.
+%:default
+            type manualInjection;
+            positionsFile mppicInjectionPoints;
+            massTotal %(mppic/Mass%);
+%}
+            SOI %(mppic/MppicInjectionTime%);
+            parcelBasisType fixed;
+            nParticle %(mppic/MppicParticlesPerParcel%);
+            U0 (%(mppic/MppicInitialVelocity%));
+            sizeDistribution
+            {
+                type fixedValue;
+                fixedValueDistribution
+                {
+                    value %(mppic/Diameter%);
+                }
+            }
+        }
+    }
+
+    dispersionModel none;
+    patchInteractionModel standardWallInteraction;
+    standardWallInteractionCoeffs
+    {
+        type rebound;
+        e 0.9;
+        mu 0;
+    }
+    stochasticCollisionModel none;
+    surfaceFilmModel none;
+    packingModel implicit;
+    implicitCoeffs
+    {
+        applyLimiting true;
+        applyGravity false;
+        alphaMin 1e-7;
+        rhoMin 1e-7;
+        particleStressModel
+        {
+            type HarrisCrighton;
+            pSolid 10;
+            beta 2;
+            eps 1e-7;
+            alphaPacked %(mppic/MppicPackingFraction%);
+        }
+    }
+    dampingModel none;
+    isotropyModel none;
+}
+
+cloudFunctions {}
+%}

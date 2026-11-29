@@ -124,6 +124,9 @@ divSchemes
 {
     // Use second-order accurate convection
 %{%(solver/SolverName%)
+%:MPPICFoam
+    div(alphaPhi.carrier,U.carrier) Gauss upwind;
+    div(((alpha.carrier*nuEff.carrier)*dev2(T(grad(U.carrier))))) Gauss linear;
 %:pimpleFoam
 %{%(physics/Turbulence%)
 %:DES LES
