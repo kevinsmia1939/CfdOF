@@ -37,6 +37,7 @@ from CfdOF import CfdTools
 from CfdOF.CfdTools import getQuantity, setQuantity, indexOrDefault, storeIfChanged
 from CfdOF import CfdFaceSelectWidget
 from CfdOF.Solve import CfdFluidBoundary
+from CfdOF.Solve.VelocityExpression import compileVelocityExpression, VELOCITY_EXPRESSION_SUBTYPES
 
 translate = FreeCAD.Qt.translate
 
@@ -93,6 +94,7 @@ class TaskPanelCfdFluidBoundary:
         self.comboSubtypeChanged()
 
         # Inputs
+        self.form.inputVelocityExpression.setText(self.obj.VelocityExpression)
         cart = self.obj.VelocityIsCartesian
         self.form.radioButtonCart.setChecked(cart)
         self.form.radioButtonMagNormal.setChecked(not cart)
@@ -292,6 +294,8 @@ class TaskPanelCfdFluidBoundary:
         else:
             self.form.thermalFrame.setVisible(False)
 
+        self.form.frameVelocityExpression.setVisible(
+            self.obj.BoundarySubType in VELOCITY_EXPRESSION_SUBTYPES)
         self.form.frameCart.setVisible(self.form.radioButtonCart.isChecked())
         self.form.frameMagNormal.setVisible(self.form.radioButtonMagNormal.isChecked())
 
@@ -448,6 +452,21 @@ class TaskPanelCfdFluidBoundary:
         self.alphas[self.form.comboFluid.currentText()] = getQuantity(self.form.inputVolumeFraction)
 
     def accept(self):
+        supports_formula = self.obj.BoundarySubType in VELOCITY_EXPRESSION_SUBTYPES
+        formula = self.form.inputVelocityExpression.text().strip()
+        if supports_formula and formula:
+            try:
+                if self.physics_model.Time != 'Transient' or self.physics_model.Flow == 'HighMachCompressible':
+                    raise ValueError("Velocity formulas require a supported transient solver.")
+                compileVelocityExpression(formula)
+                if self.form.radioButtonCart.isChecked() and not any(
+                        ifield.property("quantity").Value for ifield in
+                        (self.form.inputCartX, self.form.inputCartY, self.form.inputCartZ)):
+                    raise ValueError("Enter nonzero velocity components to define the formula direction.")
+            except ValueError as err:
+                CfdTools.cfdErrorBox(str(err))
+                return False
+
         self.analysis_obj.NeedsMeshRewrite = self.NeedsMeshRewriteOrig
         self.analysis_obj.NeedsCaseRewrite = self.NeedsCaseRewriteOrig
 
@@ -465,6 +484,8 @@ class TaskPanelCfdFluidBoundary:
                        CfdFluidBoundary.THERMAL_BOUNDARY_TYPES[self.form.comboThermalBoundaryType.currentIndex()])
 
         # Velocity
+        if supports_formula:
+            storeIfChanged(self.obj, 'VelocityExpression', formula)
         storeIfChanged(self.obj, 'VelocityIsCartesian', self.form.radioButtonCart.isChecked())
         storeIfChanged(self.obj, 'Ux', getQuantity(self.form.inputCartX))
         storeIfChanged(self.obj, 'Uy', getQuantity(self.form.inputCartY))

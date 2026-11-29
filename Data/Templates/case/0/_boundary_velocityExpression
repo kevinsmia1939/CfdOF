@@ -1,0 +1,21 @@
+    %(0%)
+    {
+        type        codedFixedValue;
+        name        %(boundaries/%(0%)/VelocityExpressionName%);
+        value       uniform (%(boundaries/%(0%)/Ux%) %(boundaries/%(0%)/Uy%) %(boundaries/%(0%)/Uz%));
+        codeInclude
+        #{
+            #include <cmath>
+        #};
+        code
+        #{
+            const Foam::scalar t = this->db().time().value();
+            const Foam::scalar speed = %(boundaries/%(0%)/VelocityExpressionCode%);
+            if (!std::isfinite(speed))
+            {
+                FatalErrorInFunction << "Non-finite target velocity at t = " << t << exit(FatalError);
+            }
+            const Foam::vector direction(%(boundaries/%(0%)/VelocityExpressionDirection%));
+            operator==(speed*direction);
+        #};
+    }

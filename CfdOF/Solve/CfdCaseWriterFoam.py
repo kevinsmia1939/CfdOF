@@ -38,7 +38,9 @@ from CfdOF.Mesh import CfdMeshTools
 from CfdOF.Mesh import CfdDynamicMeshRefinement
 from CfdOF.Solve import CfdMppic
 from CfdOF.Solve.CfdSolidMaterial import CfdSolidMaterial
-from CfdOF.Solve.VelocityExpression import compileVelocityExpression, legacySineExpression
+from CfdOF.Solve.VelocityExpression import (
+    compileVelocityExpression, legacySineExpression, VELOCITY_EXPRESSION_SUBTYPES,
+)
 
 
 def _shape_from_object_subshape(obj, sub_shape_name):
@@ -724,15 +726,18 @@ class CfdCaseWriterFoam:
         # Copy keys so that we can delete while iterating
         settings = self.settings
         bc_names = list(settings['boundaries'].keys())
-        for bc_name in bc_names:
+        for bc_index, bc_name in enumerate(bc_names):
             bc = settings['boundaries'][bc_name]
+            formula = (bc.get('VelocityExpression', '').strip()
+                       if bc['BoundarySubType'] in VELOCITY_EXPRESSION_SUBTYPES else '')
             if not bc['VelocityIsCartesian']:
                 velo_mag = bc['VelocityMag']
                 face = bc['DirectionFace'].split(':')
-                print(bc['ShapeRefs'])
-                if not face[0] and len(bc['ShapeRefs']):
-                    face = bc['ShapeRefs'][0][0].Name
-                if not face[0]:
+                if not face[0] and bc['ShapeRefs']:
+                    obj, subelements = bc['ShapeRefs'][0]
+                    if subelements:
+                        face = [obj.Name, subelements[0]]
+                if len(face) != 2 or not all(face):
                     raise RuntimeError(str("No face specified for velocity direction in boundary '" + bc_name + "'"))
                 # See if entered face actually exists and is planar
                 try:
@@ -742,11 +747,13 @@ class CfdCaseWriterFoam:
                         if elt.ShapeType == 'Face' and CfdTools.isPlanar(elt):
                             n = elt.normalAt(0.5, 0.5)
                             if bc['ReverseNormal']:
-                               n = [-ni for ni in n]
+                                n = [-ni for ni in n]
                             velocity = [ni*velo_mag for ni in n]
                             bc['Ux'] = velocity[0]
                             bc['Uy'] = velocity[1]
                             bc['Uz'] = velocity[2]
+                            if formula:
+                                bc['VelocityExpressionDirection'] = tuple(n)
                         else:
                             raise RuntimeError
                     else:
@@ -756,6 +763,21 @@ class CfdCaseWriterFoam:
                         raise RuntimeError(str(bc['DirectionFace']) + ", specified for velocity direction in boundary '" + bc_name + "', is not a valid, planar face.")
                     else:
                         raise RuntimeError(str("No face specified for velocity direction in boundary '" + bc_name + "'"))
+            if formula:
+                try:
+                    if settings['physics']['Time'] != 'Transient' or settings['solver']['SolverName'] == 'hisa':
+                        raise ValueError("Velocity formulas require a supported transient solver.")
+                    direction = bc.get('VelocityExpressionDirection', (bc['Ux'], bc['Uy'], bc['Uz']))
+                    magnitude = math.hypot(*direction)
+                    if not math.isfinite(magnitude) or magnitude == 0:
+                        raise ValueError("Enter nonzero velocity components or select a planar face to set the direction.")
+                    bc['VelocityExpressionCode'] = compileVelocityExpression(formula)
+                except ValueError as err:
+                    raise ValueError(f"Velocity formula on boundary '{bc_name}': {err}") from err
+                bc['VelocityExpressionDirection'] = ', '.join(str(component / magnitude) for component in direction)
+                bc['VelocityExpressionName'] = f"cfdofBoundaryVelocity{bc_index}"
+                bc['VelocityExpressionEnabled'] = True
+
             if settings['solver']['SolverName'] in ['simpleFoam', 'porousSimpleFoam', 'pimpleFoam', 'SRFSimpleFoam', 'MPPICFoam']:
                 bc['KinematicPressure'] = bc['Pressure']/settings['fluidProperties'][0]['Density']
 

@@ -416,6 +416,14 @@ class CfdFluidBoundary:
         )
         addObjectProperty(
             obj,
+            "VelocityExpression",
+            "",
+            "App::PropertyString",
+            "Flow",
+            QT_TRANSLATE_NOOP("App::Property", "Signed velocity in m/s as a function of solver time t"),
+        )
+        addObjectProperty(
+            obj,
             "Ux",
             "0 m/s",
             "App::PropertySpeed",

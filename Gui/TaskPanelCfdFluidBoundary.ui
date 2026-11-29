@@ -859,6 +859,35 @@
                 </widget>
                </item>
                <item>
+                <widget class="QWidget" name="frameVelocityExpression">
+                 <layout class="QFormLayout" name="layoutVelocityExpression">
+                  <property name="leftMargin">
+                   <number>0</number>
+                  </property>
+                  <property name="rightMargin">
+                   <number>0</number>
+                  </property>
+                  <item row="0" column="0">
+                   <widget class="QLabel" name="labelVelocityExpression">
+                    <property name="text">
+                     <string>Velocity formula (m/s)</string>
+                    </property>
+                   </widget>
+                  </item>
+                  <item row="0" column="1">
+                   <widget class="QLineEdit" name="inputVelocityExpression">
+                    <property name="placeholderText">
+                     <string>Constant if blank</string>
+                    </property>
+                    <property name="toolTip">
+                     <string>Example: 2*sin(2*pi*t). Use t in seconds and angles in radians. The existing velocity components or face normal define the direction.</string>
+                    </property>
+                   </widget>
+                  </item>
+                 </layout>
+                </widget>
+               </item>
+               <item>
                 <layout class="QGridLayout" name="gridLayout">
                  <property name="topMargin">
                   <number>8</number>

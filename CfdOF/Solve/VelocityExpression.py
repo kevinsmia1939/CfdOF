@@ -6,6 +6,9 @@ import math
 import re
 
 
+VELOCITY_EXPRESSION_SUBTYPES = ("uniformVelocityInlet", "uniformVelocityOutlet")
+
+
 def legacySineExpression(average, amplitude, frequency):
     """Represent the saved sine parameters in SI units."""
     return f"{average!r} + {amplitude!r}*sin(2*pi*{frequency!r}*t)"

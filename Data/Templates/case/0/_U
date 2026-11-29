@@ -77,6 +77,10 @@ boundaryField
 %:inlet
 %{%(boundaries/%(0%)/BoundarySubType%)
 %:uniformVelocityInlet
+%{%(boundaries/%(0%)/VelocityExpressionEnabled%)
+%:True
+%[0/_boundary_velocityExpression%]
+%:default
     %(0%)
     {
 %{%(solver/SolverName%)
@@ -102,6 +106,7 @@ boundaryField
 %}
         value               uniform ( %(boundaries/%(0%)/Ux%) %(boundaries/%(0%)/Uy%) %(boundaries/%(0%)/Uz%) );
     }
+%}
 %:volumetricFlowRateInlet
     %(0%)
     {
@@ -173,6 +178,10 @@ boundaryField
 %[0/_U_boundary_pressureInletOutletVelocity%]
 %}
 %:uniformVelocityOutlet
+%{%(boundaries/%(0%)/VelocityExpressionEnabled%)
+%:True
+%[0/_boundary_velocityExpression%]
+%:default
     %(0%)
     {
 %{%(solver/SolverName%)
@@ -198,6 +207,7 @@ boundaryField
 %}
         value               uniform (%(boundaries/%(0%)/Ux%) %(boundaries/%(0%)/Uy%) %(boundaries/%(0%)/Uz%));
     }
+%}
 %:outFlowOutlet
     %(0%)
     {
