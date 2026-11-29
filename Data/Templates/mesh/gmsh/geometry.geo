@@ -25,16 +25,16 @@ Mesh.RecombineAll = 0;
 // GMSH tetra optimizer
 Mesh.Optimize = 1;
 // Netgen optimizer in GMSH
-Mesh.OptimizeNetgen = 0;
+Mesh.OptimizeNetgen = %(GmshSettings/OptimizeNetgen%);
 Mesh.HighOrderOptimize = 0;
 
 // Mesh order
 Mesh.ElementOrder = 1;
 
 // 2D mesh algorithm (1=MeshAdapt, 2=Automatic, 5=Delaunay, 6=Frontal, 7=BAMG, 8=DelQuad)
-Mesh.Algorithm = 2;
+Mesh.Algorithm = %(GmshSettings/SurfaceAlgorithm%);
 // 3D mesh algorithm (1=Delaunay, 2=New Delaunay, 4=Frontal, 5=Frontal Delaunay, 6=Frontal Hex, 7=MMG3D, 9=R-tree, 10=hxtDelaunay)
-Mesh.Algorithm3D = 10;
+Mesh.Algorithm3D = %(GmshSettings/VolumeAlgorithm%);
 
 // Internal mesh
 Physical Volume ("Internal") = {%(GmshSettings/Solids%)};
