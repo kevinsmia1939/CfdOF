@@ -193,13 +193,16 @@ class CfdRunnableFoam(CfdRunnable):
         previous_residual_count = sum(map(len, (self.UxResiduals, self.UyResiduals, self.UzResiduals,
                                               self.pResiduals, self.cloudAlphaResiduals)))
         for line in text.splitlines():
-            line = line.rstrip()
+            line = line.strip()
             split = line.split()
+            # foamMultiRun prefixes solver residual lines with the region name.
+            if split[2:4] == ["Solving", "for"]:
+                split = split[1:]
 
             # Only record the first residual per outer iteration
             if line.startswith(u"Time = "):
                 try:
-                    time_val = float(line.lstrip(u"Time = ").rstrip("s"))
+                    time_val = float(line[len("Time = "):].rstrip("s"))
                 except ValueError:
                     pass
                 else:

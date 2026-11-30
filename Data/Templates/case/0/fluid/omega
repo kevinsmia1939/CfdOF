@@ -1,5 +1,5 @@
 %{%(solver/SolverName%)
-%:chtMultiRegionSimpleFoam
+%:chtMultiRegionSimpleFoam chtMultiRegionFoam
 %{%(physics/Turbulence%)
 %:RANS DES
 %{%(physics/TurbulenceModel%)

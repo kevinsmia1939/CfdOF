@@ -37,7 +37,7 @@ from CfdOF.CfdTools import cfdMessage
 from CfdOF.Mesh import CfdMeshTools
 from CfdOF.Mesh import CfdDynamicMeshRefinement
 from CfdOF.Solve import CfdMppic
-from CfdOF.Solve.CfdSolidMaterial import CfdSolidMaterial
+from CfdOF.Solve.CfdSolidMaterial import CfdSolidMaterial, solidInitialTemperature
 from CfdOF.Solve.VelocityExpression import (
     compileVelocityExpression, legacySineExpression, VELOCITY_EXPRESSION_SUBTYPES,
 )
@@ -284,6 +284,11 @@ class CfdCaseWriterFoam:
         self.processSolverSettings()
         self.processFluidProperties()
         self.processBoundaryConditions()
+        self.settings['sharedWallHeatFluxPresent'] = (
+            self.settings['solver']['SolverName'] in ('buoyantSimpleFoam', 'buoyantPimpleFoam', 'hisa')
+            and any(bc.get('BoundaryType') == 'wall' and bc.get('ThermalBoundaryType') == 'fixedGradient'
+                    for bc in self.settings['boundaries'].values())
+        )
         self.processReferenceFrames()
         self.processInitialConditions()
         self._mean_velocity_force_settings = {
@@ -336,7 +341,7 @@ class CfdCaseWriterFoam:
             self.settings['solver']['Parallel'] and bool(self.settings['createPeriodics']))
 
         TemplateBuilder(self.case_folder, self.template_path, self.settings)
-        if self.getSolverName() == 'chtMultiRegionSimpleFoam':
+        if self.physics_model.Phase == 'MultiRegion':
             self.writeChtRuntimeVariants()
 
         # Update Allrun permission - will fail silently on Windows
@@ -359,7 +364,7 @@ class CfdCaseWriterFoam:
             'system/fvSolution', 'system/fluid/fvSolution', 'system/solid/fvSolution',
             'system/fluid/fvConstraints', 'constant/fluid/fvOptions',
             'constant/solid/fvOptions', 'constant/solid/fvModels',
-            'constant/solid/thermophysicalProperties',
+            'constant/fluid/thermophysicalProperties', 'constant/solid/thermophysicalProperties',
         )
         for name, foundation in (('esi', False), ('foundation', True)):
             variant_path = os.path.join(self.case_folder, 'system', 'chtVariants', name)
@@ -371,6 +376,8 @@ class CfdCaseWriterFoam:
             builder.settings = dict(self.settings)
             builder.settings['system'] = dict(self.settings['system'],
                                                FoundationChtModels=foundation,
+                                               ChtPimple=foundation or self.settings['system']['ChtPimple'],
+                                               ChtReactingThermo=not foundation and self.settings['system']['ChtPimple'],
                                                SolidEnergyField='e' if foundation else 'h')
             for template in templates:
                 contents = builder.buildFile(template, [])
@@ -430,13 +437,11 @@ class CfdCaseWriterFoam:
             else:
                 raise RuntimeError("Only transient analysis is supported for free surface flow simulation.")
         elif self.physics_model.Phase == 'MultiRegion':
-            if self.physics_model.Time == 'Steady':
-                if self.physics_model.Flow == 'NonIsothermal':
-                    solver = 'chtMultiRegionSimpleFoam'
-                else:
-                    raise RuntimeError("Only NonIsothermal flow is supported for MultiRegion (CHT) simulation.")
-            else:
-                raise RuntimeError("Only steady analysis is supported for MultiRegion (CHT) simulation.")
+            if self.physics_model.Flow != 'NonIsothermal':
+                raise RuntimeError("Only NonIsothermal flow is supported for MultiRegion (CHT) simulation.")
+            if self.physics_model.Turbulence in ('DES', 'LES'):
+                raise RuntimeError("MultiRegion (CHT) simulation currently supports laminar flow and RANS.")
+            solver = 'chtMultiRegionFoam' if self.physics_model.Time == 'Transient' else 'chtMultiRegionSimpleFoam'
         else:
             raise RuntimeError(self.physics_model.Phase + " phase model currently not supported.")
 
@@ -501,6 +506,10 @@ class CfdCaseWriterFoam:
 
         system_settings = self.settings['system']
         system_settings['FoundationChtModels'] = False
+        transient_cht = (self.physics_model.Phase == 'MultiRegion' and self.physics_model.Time == 'Transient')
+        system_settings['ChtPimple'] = transient_cht
+        system_settings['ChtReactingThermo'] = transient_cht
+        system_settings['ChtConvectionScheme'] = 'Gauss upwind' if transient_cht else 'bounded Gauss upwind'
         system_settings['FoamRuntime'] = CfdTools.getFoamRuntime()
         system_settings['SolidEnergyField'] = 'h'
         system_settings['CasePath'] = self.case_folder
@@ -532,8 +541,7 @@ class CfdCaseWriterFoam:
         # self.material_obj currently stores everything as a string
         # Convert to (mostly) SI numbers for OpenFOAM
         settings = self.settings
-        solver_name = settings['solver']['SolverName']
-        is_multiregion = solver_name == 'chtMultiRegionSimpleFoam'
+        is_multiregion = self.physics_model.Phase == 'MultiRegion'
 
         multi_mesh_regions = is_multiregion and len(self.mesh_objs) > 1
         solid_property_entries = []
@@ -555,6 +563,10 @@ class CfdCaseWriterFoam:
                 heat_gen = 0.0
             mp['HeatGeneration'] = heat_gen
             mp['HeatGenerationActive'] = 'true' if heat_gen != 0 else 'false'
+            try:
+                mp['InitialTemperature'] = solidInitialTemperature(getattr(solid_obj, 'InitialTemperature', ''))
+            except ValueError as err:
+                raise ValueError(f"Solid Properties '{solid_obj.Label}': {err}") from err
             solid_property_entries.append((solid_obj, region_name, mp))
             if not multi_mesh_regions:
                 settings['solidProperties'].append(mp)
@@ -599,6 +611,11 @@ class CfdCaseWriterFoam:
                 mp['MolarMass'] = Units.Quantity(mp['MolarMass']).getValueAs("kg/mol").Value*1000
             if 'Cp' in mp:
                 mp['Cp'] = Units.Quantity(mp['Cp']).getValueAs("J/kg/K").Value
+                if is_multiregion and mat_type == 'Compressible':
+                    # The OpenCFD transient solver registers Sutherland with JANAF, not hConst.
+                    # Constant JANAF coefficients preserve the material's constant Cp.
+                    cp_over_r = mp['Cp'] * mp['MolarMass'] / 8314.46261815324
+                    mp['ChtJanafCoeffs'] = f"{cp_over_r} 0 0 0 0 {-298.15 * cp_over_r} 0"
             if 'SutherlandTemperature' in mp:
                 mp['SutherlandTemperature'] = Units.Quantity(mp['SutherlandTemperature']).getValueAs("K").Value
                 if 'SutherlandRefViscosity' in mp and 'SutherlandRefTemperature' in mp:
@@ -630,7 +647,7 @@ class CfdCaseWriterFoam:
                                  "Add a Solid Properties object for the solid body, or use a "
                                  "single-region buoyant solver with a fixed-temperature wall "
                                  "if the body is only meant to be a boundary."
-                                 .format(solver_name))
+                                 .format(settings['solver']['SolverName']))
             settings['multiRegionFluidNamesDict'] = {n: {} for n in settings['multiRegionFluidNames']}
             settings['multiRegionSolidNamesDict'] = {n: {} for n in settings['multiRegionSolidNames']}
 
@@ -956,6 +973,10 @@ class CfdCaseWriterFoam:
             else:
                 raise RuntimeError("Inlet type not appropriate to determine initial temperature.")
 
+        for solid in settings['solidProperties']:
+            if solid['InitialTemperature'] is None:
+                solid['InitialTemperature'] = initial_values['Temperature']
+
         # Copy turbulence settings
         if physics['TurbulenceModel'] is not None:
             if initial_values['UseInletTurbulenceValues']:
@@ -1165,6 +1186,8 @@ class CfdCaseWriterFoam:
             if len(owners_by_label[label]) != 1 or owners_by_label[label] != owners_by_label[slave.Label]:
                 raise ValueError("Solid periodic boundaries '{}' and '{}' must belong to the same solid region.".format(
                     label, slave.Label))
+            separation = tuple(Units.Quantity(p, Units.Length).getValueAs('m').Value
+                               for p in slave.PeriodicSeparationVector)
             solid_periodics[label] = {
                 'Region': next(iter(owners_by_label[label])),
                 'SlavePatch': slave.Label,
@@ -1172,8 +1195,9 @@ class CfdCaseWriterFoam:
                 'PeriodicCentreOfRotation': tuple(Units.Quantity(p, Units.Length).getValueAs('m').Value
                                                   for p in slave.PeriodicCentreOfRotation),
                 'PeriodicCentreOfRotationAxis': tuple(slave.PeriodicCentreOfRotationAxis),
-                'PeriodicSeparationVector': tuple(Units.Quantity(p, Units.Length).getValueAs('m').Value
-                                                  for p in slave.PeriodicSeparationVector),
+                'PeriodicSeparationVector': separation,
+                # NCC transforms the slave geometry onto the master patch.
+                'NccSeparationVector': tuple(-component for component in separation),
             }
         settings['solidPeriodics'] = solid_periodics
         for kind in ('fluid', 'solid'):

@@ -41,7 +41,7 @@ constraints
 %{%(createPatchesForPeriodics%)
 %:True
 %{%(solver/SolverName%)
-%:chtMultiRegionSimpleFoam
+%:chtMultiRegionSimpleFoam chtMultiRegionFoam
 %{%(createPeriodics%)
     preservePatches_%(0%)
     {
@@ -57,7 +57,7 @@ constraints
 %{%(createPatchesForPeriodics%)
 %:True
 %{%(solver/SolverName%)
-%:chtMultiRegionSimpleFoam
+%:chtMultiRegionSimpleFoam chtMultiRegionFoam
 constraints
 {
 %{%(createPeriodics%)

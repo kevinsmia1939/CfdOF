@@ -14,7 +14,7 @@ actions
 (
 
 %{%(solver/SolverName%)
-%:chtMultiRegionSimpleFoam
+%:chtMultiRegionSimpleFoam chtMultiRegionFoam
     // Remove any pre-existing cell zones created by the mesh converter (e.g. gmshToFoam)
     // before creating the CHT region cell zones
     {

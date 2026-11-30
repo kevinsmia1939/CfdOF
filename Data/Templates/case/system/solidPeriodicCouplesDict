@@ -25,7 +25,7 @@ nonConformalCouples
         rotationCentre ( %(solidPeriodics/%(0%)/PeriodicCentreOfRotation%) );
 %:False
         transform translational;
-        separationVector ( %(solidPeriodics/%(0%)/PeriodicSeparationVector%) );
+        separationVector ( %(solidPeriodics/%(0%)/NccSeparationVector%) );
 %}
     }
 %}

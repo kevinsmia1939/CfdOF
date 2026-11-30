@@ -156,6 +156,8 @@ class TaskPanelCfdFluidBoundary:
         if pi < 0 and len(periodic_patches):
             pi = 0
         self.form.comboBoxPeriodicPartner.setCurrentIndex(pi)
+        if solid_boundary:
+            self.form.label_12.setToolTip("Translation from the master patch to this slave patch.")
 
         self.form.radioButtonMasterPeriodic.setChecked(self.obj.PeriodicMaster)
         self.form.radioButtonSlavePeriodic.setChecked(not self.obj.PeriodicMaster)

@@ -1,5 +1,5 @@
 %{%(solver/SolverName%)
-%:chtMultiRegionSimpleFoam
+%:chtMultiRegionSimpleFoam chtMultiRegionFoam
 %{%(multiRegionFluidNames/0%)
 %[_header%]
 FoamFile

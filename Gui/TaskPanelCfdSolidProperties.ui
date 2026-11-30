@@ -94,6 +94,23 @@
         </property>
        </widget>
       </item>
+      <item row="5" column="0">
+       <widget class="QLabel" name="label_initial_temperature">
+        <property name="text">
+         <string>Initial temperature:</string>
+        </property>
+       </widget>
+      </item>
+      <item row="5" column="1">
+       <widget class="QLineEdit" name="inputInitialTemperature">
+        <property name="placeholderText">
+         <string>Use analysis temperature</string>
+        </property>
+        <property name="toolTip">
+         <string>Initial temperature for this solid, for example 350 K. Leave blank to use the analysis temperature.</string>
+        </property>
+       </widget>
+      </item>
      </layout>
     </widget>
    </item>

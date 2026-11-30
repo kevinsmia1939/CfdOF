@@ -347,9 +347,14 @@ def main():
         for region in solid_regions:
             add_interface_fields(region, patch_names(boundary_file(region), mapped=True), is_fluid=False)
         if SOLID_PERIODICS and mapping_method()[0] == "method":
-            subprocess.check_call([
+            result = subprocess.run([
                 "createNonConformalCouples", "-dict", "system/solidPeriodicCouplesDict"
-            ])
+            ], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+            print(result.stdout, end="", flush=True)
+            result.check_returncode()
+            if "No couplings found" in result.stdout:
+                raise RuntimeError("A solid periodic pair has no overlapping mesh faces. "
+                                   "Check the selected faces and periodic transform.")
         if FLUID_PERIODICS and mapping_method()[0] == "method":
             subprocess.check_call([
                 "createNonConformalCouples", "-dict", "system/fluidPeriodicCouplesDict"

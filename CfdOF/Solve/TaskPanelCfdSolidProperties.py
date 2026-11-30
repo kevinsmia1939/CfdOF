@@ -10,6 +10,7 @@ if FreeCAD.GuiUp:
     from PySide import QtGui
 from CfdOF import CfdTools, CfdFaceSelectWidget
 from CfdOF.CfdTools import setQuantity, getQuantity, storeIfChanged
+from CfdOF.Solve.CfdSolidMaterial import solidInitialTemperature
 
 translate = FreeCAD.Qt.translate
 
@@ -58,6 +59,7 @@ class TaskPanelCfdSolidProperties:
         if hasattr(self.obj, 'HeatGeneration'):
             self.setHeatGenerationQuantity(self.obj.HeatGeneration)
         self.form.inputHeatGeneration.editingFinished.connect(self.heatGenChanged)
+        self.form.inputInitialTemperature.setText(self.obj.InitialTemperature)
 
         self.form.material_name.setText(self.obj.Label)
         self.form.saveButton.clicked.connect(self.saveCustomMaterial)
@@ -163,17 +165,21 @@ class TaskPanelCfdSolidProperties:
             FreeCAD.Console.PrintMessage(translate("Console", "Custom solid material saved\n"))
 
     def accept(self):
+        try:
+            temperature = solidInitialTemperature(self.form.inputInitialTemperature.text())
+        except ValueError as err:
+            CfdTools.cfdErrorBox(str(err))
+            return False
+        heat_generation = self.getHeatGenerationQuantity()
+        if heat_generation is None:
+            return False
         doc = FreeCADGui.getDocument(self.obj.Document)
         doc.resetEdit()
         doc.Document.recompute()
         storeIfChanged(self.obj, 'Material', self.material)
         storeIfChanged(self.obj, 'Label', self.form.material_name.text())
-        if hasattr(self.obj, 'HeatGeneration'):
-            heat_generation = self.getHeatGenerationQuantity()
-            if heat_generation is None:
-                return False
-            self.form.inputHeatGeneration.setText(heat_generation)
-            storeIfChanged(self.obj, 'HeatGeneration', heat_generation)
+        storeIfChanged(self.obj, 'HeatGeneration', heat_generation)
+        storeIfChanged(self.obj, 'InitialTemperature', '' if temperature is None else f'{temperature:.15g} K')
         if self.obj.ShapeRefs != self.ShapeRefsOrig:
             refstr = "FreeCAD.ActiveDocument.{}.ShapeRefs = [\n".format(self.obj.Name)
             refstr += ",\n".join(
@@ -181,6 +187,7 @@ class TaskPanelCfdSolidProperties:
                 for ref in self.obj.ShapeRefs)
             refstr += "]\n"
             FreeCADGui.doCommand(refstr)
+        return True
 
     def reject(self):
         self.obj.ShapeRefs = self.ShapeRefsOrig

@@ -1,4 +1,4 @@
-# Kavin's Experimental branch of CfdOF: A Computational fluid dynamics (CFD) workbench for FreeCAD
+# Experimental branch of CfdOF: A Computational fluid dynamics (CFD) workbench for FreeCAD
 
 Play ground work bench of CfdOF.
 
@@ -6,9 +6,11 @@ Play ground work bench of CfdOF.
 
 ### Conjugate heat transfer
 
-- Set up steady conjugate heat transfer (CHT) with separate fluid and solid regions, solid material properties and region-coupled interfaces.
+- Set up steady or transient conjugate heat transfer (CHT) with separate fluid and solid regions, solid material properties and region-coupled interfaces.
+- Set an initial temperature in each solid's **Solid Properties** panel. Leave it blank to use the analysis initial temperature.
 - Use independently configured region meshes, including snappyHexMesh, and couple non-matching region interfaces with NCC where supported by the OpenFOAM installation.
-- Configure periodic heat transfer for fluid and solid regions. Fluid periodic pairs can prescribe a temperature jump.
+- For periodic heat transfer through a solid, create two **Solid Boundary** objects on matching faces of the same region. Choose **Constraint → Cyclic** for both, then set one as the master and select it as the partner on the slave. For translation, enter the vector from master to slave. CfdOF uses cyclic AMI on OpenCFD and non-conformal cyclic coupling on Foundation.
+- Fluid periodic pairs can prescribe a temperature jump.
 - Try the [steady CHT demos](Demos/ConjugatedHeatTransferSteadyState), including the [microchip cooling example](Demos/ConjugatedHeatTransferSteadyState/microchip_cooling_ncc).
 
 ### Time-dependent mean velocity force

@@ -134,19 +134,16 @@ class TaskPanelCfdPhysicsSelection:
         multi_region = self.form.radioButtonMultiRegion.isChecked()
 
         # Steady / transient
-        if self.form.radioButtonSteady.isChecked():
-            free_surface_allowed = not multi_region
-            self.form.radioButtonFreeSurface.setEnabled(free_surface_allowed)
+        transient = self.form.radioButtonTransient.isChecked()
+        self.form.radioButtonFreeSurface.setEnabled(transient and not multi_region)
+        advanced_turbulence = transient and not multi_region
+        if not advanced_turbulence:
             if self.form.radioButtonDES.isChecked() or self.form.radioButtonLES.isChecked():
                 self.form.radioButtonRANS.toggle()
-            self.form.radioButtonDES.setEnabled(False)
-            self.form.radioButtonLES.setEnabled(False)
-            if self.form.radioButtonFreeSurface.isChecked():
-                self.form.radioButtonSinglePhase.toggle()
-        else:
-            self.form.radioButtonFreeSurface.setEnabled(not multi_region)
-            self.form.radioButtonDES.setEnabled(True)
-            self.form.radioButtonLES.setEnabled(True)
+        self.form.radioButtonDES.setEnabled(advanced_turbulence)
+        self.form.radioButtonLES.setEnabled(advanced_turbulence)
+        if not transient and self.form.radioButtonFreeSurface.isChecked():
+            self.form.radioButtonSinglePhase.toggle()
 
         # Multi-region forces NonIsothermal flow and disables flow override controls
         if multi_region:

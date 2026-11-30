@@ -1,5 +1,5 @@
 %{%(solver/SolverName%)
-%:chtMultiRegionSimpleFoam
+%:chtMultiRegionSimpleFoam chtMultiRegionFoam
 %[_header%]
 FoamFile
 {
@@ -10,7 +10,7 @@ FoamFile
 }
 // * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
 
-%{%(system/FoundationChtModels%)
+%{%(system/ChtPimple%)
 %:True
 PIMPLE
 {

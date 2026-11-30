@@ -1,5 +1,5 @@
 %{%(solver/SolverName%)
-%:chtMultiRegionSimpleFoam
+%:chtMultiRegionSimpleFoam chtMultiRegionFoam
 %{%(multiRegionSolidNames%)
 %[_header%]
 FoamFile
@@ -14,7 +14,7 @@ FoamFile
 
 dimensions      [0 0 0 1 0 0 0];
 
-internalField   uniform %(initialValues/Temperature%);
+internalField   uniform %(solidProperties/%(0%)/InitialTemperature%);
 
 boundaryField
 {

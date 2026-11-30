@@ -1,5 +1,5 @@
 %{%(solver/SolverName%)
-%:chtMultiRegionSimpleFoam
+%:chtMultiRegionSimpleFoam chtMultiRegionFoam
 %{%(multiRegionFluidNames/0%)
 %[_header%]
 FoamFile
@@ -24,11 +24,17 @@ thermoType
     transport       polynomial;
 %:default
     equationOfState perfectGas;
-    thermo          hConst;
 %{%(physics/Turbulence%)
 %:Inviscid
+    thermo          hConst;
     transport       const;
 %:default
+%{%(system/ChtReactingThermo%)
+%:True
+    thermo          janaf;
+%:False
+    thermo          hConst;
+%}
     transport       sutherland;
 %}
 %}
@@ -62,8 +68,23 @@ mixture
 %:default
     thermodynamics
     {
+%{%(physics/Turbulence%)
+%:Inviscid
         Cp              %(fluidProperties/0/Cp%);
         Hf              0;
+%:default
+%{%(system/ChtReactingThermo%)
+%:True
+        Tlow            100;
+        Thigh           6000;
+        Tcommon         1000;
+        highCpCoeffs    (%(fluidProperties/0/ChtJanafCoeffs%));
+        lowCpCoeffs     (%(fluidProperties/0/ChtJanafCoeffs%));
+%:False
+        Cp              %(fluidProperties/0/Cp%);
+        Hf              0;
+%}
+%}
     }
     transport
     {

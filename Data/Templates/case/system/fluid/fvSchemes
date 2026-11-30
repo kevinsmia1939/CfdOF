@@ -1,5 +1,5 @@
 %{%(solver/SolverName%)
-%:chtMultiRegionSimpleFoam
+%:chtMultiRegionSimpleFoam chtMultiRegionFoam
 %{%(multiRegionFluidNames/0%)
 %[_header%]
 FoamFile
@@ -14,7 +14,12 @@ FoamFile
 
 ddtSchemes
 {
+%{%(physics/Time%)
+%:Steady
     default         steadyState;
+%:Transient
+    default         Euler;
+%}
 }
 
 gradSchemes
@@ -26,21 +31,21 @@ gradSchemes
 divSchemes
 {
     default         none;
-    div(phi,U)      bounded Gauss upwind;
-    div(phi,K)      bounded Gauss upwind;
-    div(phi,h)      bounded Gauss upwind;
+    div(phi,U)      %(system/ChtConvectionScheme%);
+    div(phi,K)      %(system/ChtConvectionScheme%);
+    div(phi,h)      %(system/ChtConvectionScheme%);
     div(((rho*nuEff)*dev2(T(grad(U))))) Gauss linear;
 %{%(physics/Turbulence%)
 %:RANS
 %{%(physics/TurbulenceModel%)
 %:kOmegaSST
-    div(phi,k)      bounded Gauss upwind;
-    div(phi,omega)  bounded Gauss upwind;
+    div(phi,k)      %(system/ChtConvectionScheme%);
+    div(phi,omega)  %(system/ChtConvectionScheme%);
 %:kEpsilon
-    div(phi,k)      bounded Gauss upwind;
-    div(phi,epsilon)  bounded Gauss upwind;
+    div(phi,k)      %(system/ChtConvectionScheme%);
+    div(phi,epsilon)  %(system/ChtConvectionScheme%);
 %:SpalartAllmaras
-    div(phi,nuTilda) bounded Gauss upwind;
+    div(phi,nuTilda) %(system/ChtConvectionScheme%);
 %}
 %}
 }

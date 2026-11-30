@@ -1,0 +1,6 @@
+%{%(sharedWallHeatFluxPresent%)
+%:True
+type            externalWallHeatFluxTemperature;
+mode            flux;
+kappaMethod     fluidThermo;
+%}

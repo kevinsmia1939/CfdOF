@@ -43,6 +43,16 @@ then
     source "$FOAMDIR/etc/bashrc"
 fi
 
+%{%(sharedWallHeatFluxPresent%)
+%:True
+if [ -z "${FOAM_API:-}" ] && { [ "$WM_PROJECT_VERSION" = dev ] || { [[ "$WM_PROJECT_VERSION" =~ ^[0-9]+$ ]] && [ "$WM_PROJECT_VERSION" -ge 11 ] && [ "$WM_PROJECT_VERSION" -lt 1000 ]; }; }
+then
+    printf 'type externalTemperature;\n' > system/sharedWallHeatFluxType
+else
+    printf 'type externalWallHeatFluxTemperature;\nmode flux;\nkappaMethod fluidThermo;\n' > system/sharedWallHeatFluxType
+fi
+
+%}
 %{%(sineMeanVelocityForcePresent%)
 %:True
 if [ -z "${FOAM_API}" ] && [[ "$WM_PROJECT_VERSION" != v* ]]
@@ -53,7 +63,7 @@ fi
 
 %}
 %{%(solver/SolverName%)
-%:chtMultiRegionSimpleFoam
+%:chtMultiRegionSimpleFoam chtMultiRegionFoam
 # Select CHT dictionaries from the active OpenFOAM environment.
 CHT_FOUNDATION=false
 if [ -z "${FOAM_API:-}" ] && { [ "$WM_PROJECT_VERSION" = dev ] || { [[ "$WM_PROJECT_VERSION" =~ ^[0-9]+$ ]] && [ "$WM_PROJECT_VERSION" -ge 13 ] && [ "$WM_PROJECT_VERSION" -lt 1000 ]; }; }
@@ -423,12 +433,12 @@ then
     runParallel $NPROC foamRun -solver incompressibleVoF
 %:multiphaseInterFoam
     runParallel $NPROC foamRun -solver incompressibleMultiphaseVoF
-%:chtMultiRegionSimpleFoam
+%:chtMultiRegionSimpleFoam chtMultiRegionFoam
 if $CHT_FOUNDATION
 then
     runParallel $NPROC foamMultiRun
 else
-    runParallel $NPROC chtMultiRegionSimpleFoam
+    runParallel $NPROC %(solver/SolverName%)
 fi
 %:default
 %{%(mppicCarrierForce%)
@@ -504,12 +514,12 @@ then
     runCommand foamRun -solver incompressibleVoF
 %:multiphaseInterFoam
     runCommand foamRun -solver incompressibleMultiphaseVoF
-%:chtMultiRegionSimpleFoam
+%:chtMultiRegionSimpleFoam chtMultiRegionFoam
 if $CHT_FOUNDATION
 then
     runCommand foamMultiRun
 else
-    runCommand chtMultiRegionSimpleFoam
+    runCommand %(solver/SolverName%)
 fi
 %:default
 %{%(mppicCarrierForce%)

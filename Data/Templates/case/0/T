@@ -47,10 +47,8 @@ boundaryField
 %:fixedGradient
     %(0%)
     {
-        type            externalWallHeatFluxTemperature;
-        mode            coefficient;
-        q               uniform %(boundaries/%(0%)/HeatFlux%);
-        kappaMethod     fluidThermo;
+        #include "$FOAM_CASE/system/sharedWallHeatFluxType"
+        q               constant %(boundaries/%(0%)/HeatFlux%);
         value           $internalField;
     }
 %:totalPower

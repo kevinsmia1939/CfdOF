@@ -11,7 +11,7 @@ FoamFile
 application     %(solver/SolverName%);
 
 %{%(solver/SolverName%)
-%:chtMultiRegionSimpleFoam
+%:chtMultiRegionSimpleFoam chtMultiRegionFoam
 #includeIfPresent "regionSolvers"
 
 %}
@@ -53,6 +53,11 @@ adjustTimeStep  yes;
 
 maxCo           %(solver/MaxCFLNumber%);
 
+%{%(solver/SolverName%)
+%:chtMultiRegionFoam
+maxDeltaT       %(solver/TimeStep%);
+
+%}
 %}
 %{%(solver/SolverName%)
 %:interFoam multiphaseInterFoam

@@ -1,5 +1,5 @@
 %{%(solver/SolverName%)
-%:chtMultiRegionSimpleFoam
+%:chtMultiRegionSimpleFoam chtMultiRegionFoam
 %{%(multiRegionFluidNames/0%)
 %[_header%]
 FoamFile
@@ -29,7 +29,7 @@ SIMPLE
     pRefCell    0;
 }
 
-%{%(system/FoundationChtModels%)
+%{%(system/ChtPimple%)
 %:True
 PIMPLE
 {
@@ -43,6 +43,14 @@ PIMPLE
 
 solvers
 {
+%{%(physics/Time%)
+%:Transient
+    "(rho|rhoFinal)"
+    {
+        solver           diagonal;
+    }
+
+%}
     "(p_rgh|pcorr)"
     {
         solver           GAMG;

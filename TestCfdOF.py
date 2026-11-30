@@ -170,6 +170,7 @@ class SteadyChtTemplateTest(unittest.TestCase):
         self.builder.settings = {
             'multiRegionFluidNames': ['cooling_air'],
             'multiRegionSolidNames': ['solid'],
+            'system': {'ChtPimple': False, 'ChtConvectionScheme': 'bounded Gauss upwind'},
             'physics': {
                 'Time': 'Steady',
                 'Turbulence': 'Laminar',
@@ -203,7 +204,7 @@ class SteadyChtTemplateTest(unittest.TestCase):
         writer.case_folder = self.temp_dir.name
         writer.template_path = self.builder.template_path
         writer.settings = self.builder.settings
-        writer.settings['system'] = {'FoundationChtModels': False, 'SolidEnergyField': 'h'}
+        writer.settings['system'].update(FoundationChtModels=False, SolidEnergyField='h')
         writer.settings['solidProperties'] = [{
             'HeatGenerationActive': 'true', 'HeatGeneration': -1000000,
             'ThermalConductivity': 237, 'Cp': 897, 'Density': 2699,
@@ -235,11 +236,11 @@ class SteadyChtTemplateTest(unittest.TestCase):
     def test_solver_time_selection(self):
         from types import SimpleNamespace
         writer = CfdCaseWriterFoam.CfdCaseWriterFoam.__new__(CfdCaseWriterFoam.CfdCaseWriterFoam)
-        writer.physics_model = SimpleNamespace(Phase='MultiRegion', Flow='NonIsothermal', Time='Steady')
+        writer.physics_model = SimpleNamespace(Phase='MultiRegion', Flow='NonIsothermal', Time='Steady',
+                                               Turbulence='Laminar')
         self.assertEqual(writer.getSolverName(), 'chtMultiRegionSimpleFoam')
         writer.physics_model.Time = 'Transient'
-        with self.assertRaisesRegex(RuntimeError, 'Only steady analysis is supported'):
-            writer.getSolverName()
+        self.assertEqual(writer.getSolverName(), 'chtMultiRegionFoam')
         writer.physics_model.Time = 'Steady'
         writer.physics_model.Flow = 'Isothermal'
         with self.assertRaisesRegex(RuntimeError, 'Only NonIsothermal flow is supported'):
@@ -270,7 +271,7 @@ class SteadyChtTemplateTest(unittest.TestCase):
         self.assertNotIn('default         Euler;', solid_schemes)
 
     def test_foundation_steady_cht_templates(self):
-        self.builder.settings['system'] = {'FoundationChtModels': True, 'SolidEnergyField': 'e'}
+        self.builder.settings['system'].update(FoundationChtModels=True, ChtPimple=True, SolidEnergyField='e')
         self.assertRegex(self.builder.buildFile('system/fvSolution', []), r'PIMPLE\s*\{')
         self.assertRegex(self._build_fluid_file('fvSolution'), r'PIMPLE\s*\{')
         self.assertRegex(self._build_fluid_file('fvSchemes'), r'ddtSchemes\s*\{\s*default\s+steadyState;')
@@ -317,6 +318,7 @@ class ChtTemperatureTemplateTest(unittest.TestCase):
             'boundaries': fluid_boundaries,
             'multiRegionFluidNames': ['cooling_air'],
             'multiRegionSolidNames': ['solid_a', 'solid_b'],
+            'solidProperties': [{'InitialTemperature': 330}, {'InitialTemperature': 360}],
             'multiRegionFluidBoundariesByRegion': {'cooling_air': fluid_boundaries},
             'multiRegionFluidPeriodicsByRegion': {'cooling_air': periodics},
             'multiRegionSolidBoundariesByRegion': {'solid_a': walls, 'solid_b': walls},
@@ -372,10 +374,11 @@ class ChtTemperatureTemplateTest(unittest.TestCase):
             self.assertIn('#include "MMR/periodic_master_master_temperature";', scalar)
 
     def test_fluid_and_solid_temperature_boundaries(self):
+        initial_temperatures = {'cooling_air': 293, 'solid_a': 330, 'solid_b': 360}
         for foundation in (False, True):
             for region, temperature in self.render_fields(foundation).items():
                 with self.subTest(foundation=foundation, region=region):
-                    self.assertIn('internalField   uniform 293;', temperature)
+                    self.assertIn(f'internalField   uniform {initial_temperatures[region]};', temperature)
                     kappa_method = 'fluidThermo' if region == 'cooling_air' else 'solidThermo'
 
                     def patch(name):
@@ -410,7 +413,11 @@ class ChtTemperatureTemplateTest(unittest.TestCase):
                     self.assertIn('turbulentTemperatureCoupledBaffleMixed', patch('coupled_wall'))
                     self.assertRegex(patch('coupled_wall'), r'kappaMethod\s+' + kappa_method + ';')
                     for constraint in ('symmetry', 'cyclic', 'empty', 'wedge'):
-                        self.assertRegex(patch(constraint + '_boundary'), r'type\s+' + constraint + ';')
+                        body = patch(constraint + '_boundary')
+                        if constraint == 'cyclic' and region != 'cooling_air':
+                            self.assertIn('#include "../../system/solidPeriodicTemperatureType";', body)
+                        else:
+                            self.assertRegex(body, r'type\s+' + constraint + ';')
                     if region == 'cooling_air':
                         for boundary_type in ('inlet', 'outlet', 'open'):
                             self.assertRegex(patch(boundary_type + '_boundary'), r'type\s+inletOutlet;')
@@ -2182,6 +2189,7 @@ class SolidPeriodicBoundaryTest(unittest.TestCase):
                 pair = writer.settings['solidPeriodics'][master.Label]
                 self.assertEqual(pair['SlavePatch'], slave.Label)
                 self.assertEqual(pair['PeriodicSeparationVector'], (0.06, 0.0, 0.0))
+                self.assertEqual(pair['NccSeparationVector'], (-0.06, 0.0, 0.0))
                 with open(os.path.join(writer.case_folder, 'system', 'createPatchDict')) as fid:
                     mesh_dict = fid.read()
                 for name, partner in ((master.Label, slave.Label), (slave.Label, master.Label)):
@@ -2228,11 +2236,14 @@ class SolidPeriodicBoundaryTest(unittest.TestCase):
                         shutil.copytree(os.path.join(writer.case_folder, 'system', 'chtVariants',
                                                      'foundation', folder),
                                         os.path.join(writer.case_folder, folder), dirs_exist_ok=True)
-                subprocess.run(
+                preparation = subprocess.run(
                     ['bash', '-c', 'source "$1/etc/bashrc" >/dev/null; python3 prepareMultiRegion.py meshes',
                      'bash', CfdTools.getFoamDir()],
                     cwd=writer.case_folder, env=host_env, check=True, timeout=180,
-                    stdout=subprocess.DEVNULL)
+                    stdout=subprocess.PIPE, text=True)
+                if foundation:
+                    self.assertNotIn('No couplings found', preparation.stdout)
+                    self.assertRegex(preparation.stdout, r'\b[1-9]\d* couplings calculated')
                 subprocess.run(
                     ['bash', '-c', 'source "$1/etc/bashrc" >/dev/null; checkMesh -region SolidRegion',
                      'bash', CfdTools.getFoamDir()],
