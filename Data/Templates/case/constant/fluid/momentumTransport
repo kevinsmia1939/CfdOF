@@ -1,17 +1,17 @@
 %{%(solver/SolverName%)
 %:chtMultiRegionSimpleFoam chtMultiRegionFoam
-%{%(multiRegionFluidNames/0%)
+%{%(multiRegionFluidNames%)
 %[_header%]
 FoamFile
 {
     version     2.0;
     format      ascii;
     class       dictionary;
-    location    "constant/%(multiRegionFluidNames/0%)";
+    location    "constant/%(multiRegionFluidNames/%(0%)%)";
     object      momentumTransport;
 }
 // * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
 
 #include "turbulenceProperties"
-%} constant/%(0%)/momentumTransport
+%} constant/%(multiRegionFluidNames/%(0%)%)/momentumTransport
 %}

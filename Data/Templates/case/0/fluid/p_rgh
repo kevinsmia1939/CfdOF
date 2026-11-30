@@ -1,13 +1,13 @@
 %{%(solver/SolverName%)
 %:chtMultiRegionSimpleFoam chtMultiRegionFoam
-%{%(multiRegionFluidNames/0%)
+%{%(multiRegionFluidNames%)
 %[_header%]
 FoamFile
 {
     version     2.0;
     format      ascii;
     class       volScalarField;
-    location    "0/%(multiRegionFluidNames/0%)";
+    location    "0/%(multiRegionFluidNames/%(0%)%)";
     object      p_rgh;
 }
 // * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
@@ -18,8 +18,8 @@ internalField   uniform %(initialValues/Pressure%);
 
 boundaryField
 {
-%{%(multiRegionFluidBoundariesByRegion/%(multiRegionFluidNames/0%)%)
-%{%(multiRegionFluidBoundariesByRegion/%(multiRegionFluidNames/0%)/%(0%)/BoundaryType%)
+%{%(multiRegionFluidBoundariesByRegion/%(multiRegionFluidNames/%(0%)%)%)
+%{%(boundaries/%(0%)/BoundaryType%)
 %:wall
     %(0%)
     {
@@ -27,19 +27,19 @@ boundaryField
         value       $internalField;
     }
 %:inlet
-%{%(multiRegionFluidBoundariesByRegion/%(multiRegionFluidNames/0%)/%(0%)/BoundarySubType%)
+%{%(boundaries/%(0%)/BoundarySubType%)
 %:totalPressureInlet
     %(0%)
     {
         type        totalPressure;
-        p0          uniform %(multiRegionFluidBoundariesByRegion/%(multiRegionFluidNames/0%)/%(0%)/Pressure%);
+        p0          uniform %(boundaries/%(0%)/Pressure%);
         value       $internalField;
     }
 %:staticPressureInlet
     %(0%)
     {
         type        fixedValue;
-        value       uniform %(multiRegionFluidBoundariesByRegion/%(multiRegionFluidNames/0%)/%(0%)/Pressure%);
+        value       uniform %(boundaries/%(0%)/Pressure%);
     }
 %:default
     %(0%)
@@ -49,12 +49,12 @@ boundaryField
     }
 %}
 %:outlet
-%{%(multiRegionFluidBoundariesByRegion/%(multiRegionFluidNames/0%)/%(0%)/BoundarySubType%)
+%{%(boundaries/%(0%)/BoundarySubType%)
 %:staticPressureOutlet
     %(0%)
     {
         type        fixedValue;
-        value       uniform %(multiRegionFluidBoundariesByRegion/%(multiRegionFluidNames/0%)/%(0%)/Pressure%);
+        value       uniform %(boundaries/%(0%)/Pressure%);
     }
 %:default
     %(0%)
@@ -67,7 +67,7 @@ boundaryField
     %(0%)
     {
         type        totalPressure;
-        p0          uniform %(multiRegionFluidBoundariesByRegion/%(multiRegionFluidNames/0%)/%(0%)/Pressure%);
+        p0          uniform %(boundaries/%(0%)/Pressure%);
         value       $internalField;
     }
 %:constraint
@@ -80,7 +80,7 @@ boundaryField
 %{%(multiRegionUseSplitMeshRegions%)
 %:True
 %{%(multiRegionSolidNames%)
-    %(multiRegionFluidNames/0%)_to_%(multiRegionSolidNames/%(0%)%)
+    %(multiRegionFluidNames/%(1%)%)_to_%(multiRegionSolidNames/%(0%)%)
     {
         type        fixedFluxPressure;
         value       $internalField;
@@ -96,5 +96,5 @@ boundaryField
 }
 
 // ************************************************************************* //
-%} 0/%(0%)/p_rgh
+%} 0/%(multiRegionFluidNames/%(0%)%)/p_rgh
 %}

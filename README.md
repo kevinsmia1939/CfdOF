@@ -8,6 +8,7 @@ Play ground work bench of CfdOF.
 
 - Set up steady or transient conjugate heat transfer (CHT) with separate fluid and solid regions, solid material properties and region-coupled interfaces.
 - Set an initial temperature in each solid's **Solid Properties** panel. Leave it blank to use the analysis initial temperature.
+- For a heat exchanger, assign the **Fluid** role to each circuit and create a separate mesh for each one. Use **Fluid Properties** to assign a material and initial temperature to each fluid region. A blank temperature inherits the analysis value. One unassigned material can serve as the default for all remaining fluid regions.
 - Use independently configured region meshes, including snappyHexMesh, and couple non-matching region interfaces with NCC where supported by the OpenFOAM installation.
 - For periodic heat transfer through a solid, create two **Solid Boundary** objects on matching faces of the same region. Choose **Constraint → Cyclic** for both, then set one as the master and select it as the partner on the slave. For translation, enter the vector from master to slave. CfdOF uses cyclic AMI on OpenCFD and non-conformal cyclic coupling on Foundation.
 - Fluid periodic pairs can prescribe a temperature jump.

@@ -281,7 +281,7 @@ class SteadyChtTemplateTest(unittest.TestCase):
 
 
 class ChtTemperatureTemplateTest(unittest.TestCase):
-    def render_fields(self, foundation=False, periodic_jump=None):
+    def render_fields(self, foundation=False, periodic_jump=None, second_fluid=False):
         from CfdOF.TemplateBuilder import TemplateBuilder
 
         walls = {}
@@ -315,7 +315,8 @@ class ChtTemperatureTemplateTest(unittest.TestCase):
             'solver': {'SolverName': 'chtMultiRegionSimpleFoam'},
             'system': {'FoundationChtModels': foundation, 'FoamVersion': '14' if foundation else '2606'},
             'initialValues': {'Temperature': 293},
-            'boundaries': fluid_boundaries,
+            'fluidRegionInitialTemperatures': [293],
+            'boundaries': dict(fluid_boundaries),
             'multiRegionFluidNames': ['cooling_air'],
             'multiRegionSolidNames': ['solid_a', 'solid_b'],
             'solidProperties': [{'InitialTemperature': 330}, {'InitialTemperature': 360}],
@@ -324,6 +325,13 @@ class ChtTemperatureTemplateTest(unittest.TestCase):
             'multiRegionSolidBoundariesByRegion': {'solid_a': walls, 'solid_b': walls},
             'multiRegionUseSplitMeshRegions': False,
         }
+        if second_fluid:
+            settings['multiRegionFluidNames'].append('secondary_air')
+            settings['fluidRegionInitialTemperatures'].append(315)
+            secondary_wall = {'BoundaryType': 'wall', 'BoundarySubType': 'fixedWall',
+                              'ThermalBoundaryType': 'fixedValue', 'Temperature': 320}
+            settings['multiRegionFluidBoundariesByRegion']['secondary_air'] = {'secondary_wall': secondary_wall}
+            settings['boundaries']['secondary_wall'] = secondary_wall
         with tempfile.TemporaryDirectory(prefix='cfdof-temperature-templates-') as output:
             builder = TemplateBuilder.__new__(TemplateBuilder)
             builder.case_path = output
@@ -332,12 +340,21 @@ class ChtTemperatureTemplateTest(unittest.TestCase):
             for kind in ('fluid', 'solid'):
                 self.assertEqual(builder.buildFile('0/' + kind + '/T', []), '')
             fields = {}
-            for region in ('cooling_air', 'solid_a', 'solid_b'):
+            for region in settings['multiRegionFluidNames'] + settings['multiRegionSolidNames']:
                 with open(os.path.join(output, '0', region, 'T')) as stream:
                     fields[region] = stream.read()
             self.assertFalse(os.path.exists(os.path.join(output, '0', 'fluid')))
             self.assertFalse(os.path.exists(os.path.join(output, '0', 'solid')))
             return fields
+
+    def test_fluid_regions_have_independent_temperature_and_patches(self):
+        fields = self.render_fields(periodic_jump=True, second_fluid=True)
+        self.assertIn('internalField   uniform 293;', fields['cooling_air'])
+        self.assertIn('internalField   uniform 315;', fields['secondary_air'])
+        self.assertIn('secondary_wall', fields['secondary_air'])
+        self.assertNotIn('secondary_wall', fields['cooling_air'])
+        self.assertIn('periodic_master_on_periodic_master_master', fields['cooling_air'])
+        self.assertNotIn('periodic_master', fields['secondary_air'])
 
     def test_periodic_temperature_jump_templates(self):
         from CfdOF.TemplateBuilder import TemplateBuilder

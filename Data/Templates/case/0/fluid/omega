@@ -4,14 +4,14 @@
 %:RANS DES
 %{%(physics/TurbulenceModel%)
 %:kOmegaSST kOmegaSSTDES kOmegaSSTDDES kOmegaSSTIDDES kOmegaSSTLM
-%{%(multiRegionFluidNames/0%)
+%{%(multiRegionFluidNames%)
 %[_header%]
 FoamFile
 {
     version     2.0;
     format      ascii;
     class       volScalarField;
-    location    "0/%(multiRegionFluidNames/0%)";
+    location    "0/%(multiRegionFluidNames/%(0%)%)";
     object      omega;
 }
 // * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
@@ -22,8 +22,8 @@ internalField   uniform %(initialValues/omega%);
 
 boundaryField
 {
-%{%(multiRegionFluidBoundariesByRegion/%(multiRegionFluidNames/0%)%)
-%{%(multiRegionFluidBoundariesByRegion/%(multiRegionFluidNames/0%)/%(0%)/BoundaryType%)
+%{%(multiRegionFluidBoundariesByRegion/%(multiRegionFluidNames/%(0%)%)%)
+%{%(boundaries/%(0%)/BoundaryType%)
 %:wall
     %(0%)
     {
@@ -47,7 +47,7 @@ boundaryField
 %{%(multiRegionUseSplitMeshRegions%)
 %:True
 %{%(multiRegionSolidNames%)
-    %(multiRegionFluidNames/0%)_to_%(multiRegionSolidNames/%(0%)%)
+    %(multiRegionFluidNames/%(1%)%)_to_%(multiRegionSolidNames/%(0%)%)
     {
         type        omegaWallFunction;
         value       $internalField;
@@ -63,7 +63,7 @@ boundaryField
 }
 
 // ************************************************************************* //
-%} 0/%(0%)/omega
+%} 0/%(multiRegionFluidNames/%(0%)%)/omega
 %}
 %}
 %}

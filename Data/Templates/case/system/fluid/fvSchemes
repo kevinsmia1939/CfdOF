@@ -1,13 +1,13 @@
 %{%(solver/SolverName%)
 %:chtMultiRegionSimpleFoam chtMultiRegionFoam
-%{%(multiRegionFluidNames/0%)
+%{%(multiRegionFluidNames%)
 %[_header%]
 FoamFile
 {
     version     2.0;
     format      ascii;
     class       dictionary;
-    location    "system/%(multiRegionFluidNames/0%)";
+    location    "system/%(multiRegionFluidNames/%(0%)%)";
     object      fvSchemes;
 }
 // * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
@@ -77,5 +77,5 @@ wallDist
 }
 
 // ************************************************************************* //
-%} system/%(0%)/fvSchemes
+%} system/%(multiRegionFluidNames/%(0%)%)/fvSchemes
 %}

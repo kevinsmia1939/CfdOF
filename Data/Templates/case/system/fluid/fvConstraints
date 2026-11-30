@@ -1,13 +1,13 @@
 %{%(system/FoundationChtModels%)
 %:True
-%{%(multiRegionFluidNames/0%)
+%{%(multiRegionFluidNames%)
 %[_header%]
 FoamFile
 {
     version     2.0;
     format      ascii;
     class       dictionary;
-    location    "system/%(multiRegionFluidNames/0%)";
+    location    "system/%(multiRegionFluidNames/%(0%)%)";
     object      fvConstraints;
 }
 
@@ -43,5 +43,5 @@ momentumSource
 %}
 %}
 %}
-%} system/%(0%)/fvConstraints
+%} system/%(multiRegionFluidNames/%(0%)%)/fvConstraints
 %}

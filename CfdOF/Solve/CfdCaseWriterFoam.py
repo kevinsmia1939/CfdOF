@@ -37,7 +37,7 @@ from CfdOF.CfdTools import cfdMessage
 from CfdOF.Mesh import CfdMeshTools
 from CfdOF.Mesh import CfdDynamicMeshRefinement
 from CfdOF.Solve import CfdMppic
-from CfdOF.Solve.CfdSolidMaterial import CfdSolidMaterial, solidInitialTemperature
+from CfdOF.Solve.CfdSolidMaterial import CfdSolidMaterial
 from CfdOF.Solve.VelocityExpression import (
     compileVelocityExpression, legacySineExpression, VELOCITY_EXPRESSION_SUBTYPES,
 )
@@ -564,7 +564,7 @@ class CfdCaseWriterFoam:
             mp['HeatGeneration'] = heat_gen
             mp['HeatGenerationActive'] = 'true' if heat_gen != 0 else 'false'
             try:
-                mp['InitialTemperature'] = solidInitialTemperature(getattr(solid_obj, 'InitialTemperature', ''))
+                mp['InitialTemperature'] = CfdTools.parseInitialTemperature(getattr(solid_obj, 'InitialTemperature', ''))
             except ValueError as err:
                 raise ValueError(f"Solid Properties '{solid_obj.Label}': {err}") from err
             solid_property_entries.append((solid_obj, region_name, mp))
@@ -638,6 +638,7 @@ class CfdCaseWriterFoam:
         if is_multiregion:
             settings['multiRegionEnabled'] = True
             self.processMultiRegionMeshObjects()
+            self.alignFluidPropertiesWithMeshes()
             if multi_mesh_regions:
                 self._validateMultiRegionMeshRoles()
             if multi_mesh_regions:
@@ -650,6 +651,43 @@ class CfdCaseWriterFoam:
                                  .format(settings['solver']['SolverName']))
             settings['multiRegionFluidNamesDict'] = {n: {} for n in settings['multiRegionFluidNames']}
             settings['multiRegionSolidNamesDict'] = {n: {} for n in settings['multiRegionSolidNames']}
+
+    def alignFluidPropertiesWithMeshes(self):
+        settings = self.settings
+        fluid_meshes = {mesh.Name: mesh for mesh in self.mesh_objs if self._getMeshRegionType(mesh) == 'fluid'}
+        if not fluid_meshes:
+            raise ValueError("CHT requires at least one fluid mesh.")
+        if len(fluid_meshes) > 1 and (self.mean_velocity_force_obj or self.mean_velocity_force_cellzone_objs):
+            raise ValueError("Mean velocity force requires a single fluid region in CHT. "
+                             "Use fluid boundary conditions to drive separate circuits.")
+        assigned = {}
+        default = None
+        for obj, props in zip(self.material_objs, settings['fluidProperties']):
+            mesh = getattr(obj, 'ChtRegionMesh', None)
+            try:
+                props['InitialTemperature'] = CfdTools.parseInitialTemperature(
+                    getattr(obj, 'InitialTemperature', ''))
+            except ValueError as err:
+                raise ValueError(f"Fluid Properties '{obj.Label}': {err}") from err
+            if mesh is None:
+                if default is not None:
+                    raise ValueError("Assign each Fluid Properties object to its fluid region, "
+                                     "with at most one default for unassigned regions.")
+                default = props
+            elif mesh.Name not in fluid_meshes or mesh != fluid_meshes[mesh.Name]:
+                raise ValueError(f"Fluid Properties '{obj.Label}' must reference a fluid mesh in this analysis.")
+            elif mesh.Name in assigned:
+                raise ValueError(f"Fluid region '{CfdTools.getRegionName(mesh)}' has multiple Fluid Properties objects.")
+            else:
+                assigned[mesh.Name] = props
+
+        aligned = []
+        for mesh in fluid_meshes.values():
+            props = assigned.get(mesh.Name, default)
+            if props is None:
+                raise ValueError(f"No Fluid Properties assigned to fluid region '{CfdTools.getRegionName(mesh)}'.")
+            aligned.append(props.copy())
+        settings['fluidProperties'] = aligned
 
     def _alignMultiRegionPropertiesFromMeshes(self, solid_property_entries):
         settings = self.settings
@@ -708,6 +746,8 @@ class CfdCaseWriterFoam:
         for mesh_obj in self.mesh_objs:
             region_name = CfdTools.getRegionName(mesh_obj)
             region_type = self._getMeshRegionType(mesh_obj)
+            if region_name in settings['multiRegionMeshDirs']:
+                raise ValueError(f"Multiple meshes use the region name '{region_name}'.")
             mesh_dir = os.path.relpath(os.path.join(self.working_dir, mesh_obj.CaseName), self.case_folder)
             settings['multiRegionMeshDirs'][region_name] = {
                 'MeshDir': mesh_dir.replace('\\', '/'),
@@ -976,6 +1016,11 @@ class CfdCaseWriterFoam:
         for solid in settings['solidProperties']:
             if solid['InitialTemperature'] is None:
                 solid['InitialTemperature'] = initial_values['Temperature']
+        if settings['multiRegionEnabled']:
+            settings['fluidRegionInitialTemperatures'] = [
+                initial_values['Temperature'] if props['InitialTemperature'] is None else props['InitialTemperature']
+                for props in settings['fluidProperties']
+            ]
 
         # Copy turbulence settings
         if physics['TurbulenceModel'] is not None:

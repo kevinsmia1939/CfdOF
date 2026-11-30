@@ -1,13 +1,13 @@
 %{%(solver/SolverName%)
 %:chtMultiRegionSimpleFoam chtMultiRegionFoam
-%{%(multiRegionFluidNames/0%)
+%{%(multiRegionFluidNames%)
 %[_header%]
 FoamFile
 {
     version     2.0;
     format      ascii;
     class       volScalarField;
-    location    "0/%(multiRegionFluidNames/0%)";
+    location    "0/%(multiRegionFluidNames/%(0%)%)";
     object      p;
 }
 // * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
@@ -18,8 +18,8 @@ internalField   uniform %(initialValues/Pressure%);
 
 boundaryField
 {
-%{%(multiRegionFluidBoundariesByRegion/%(multiRegionFluidNames/0%)%)
-%{%(multiRegionFluidBoundariesByRegion/%(multiRegionFluidNames/0%)/%(0%)/BoundaryType%)
+%{%(multiRegionFluidBoundariesByRegion/%(multiRegionFluidNames/%(0%)%)%)
+%{%(boundaries/%(0%)/BoundaryType%)
 %:constraint
 %[0/_boundary_constraint%]
 %:default
@@ -36,7 +36,7 @@ boundaryField
 %{%(multiRegionUseSplitMeshRegions%)
 %:True
 %{%(multiRegionSolidNames%)
-    %(multiRegionFluidNames/0%)_to_%(multiRegionSolidNames/%(0%)%)
+    %(multiRegionFluidNames/%(1%)%)_to_%(multiRegionSolidNames/%(0%)%)
     {
         type        calculated;
         value       $internalField;
@@ -52,5 +52,5 @@ boundaryField
 }
 
 // ************************************************************************* //
-%} 0/%(0%)/p
+%} 0/%(multiRegionFluidNames/%(0%)%)/p
 %}

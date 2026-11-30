@@ -1,13 +1,13 @@
 %{%(solver/SolverName%)
 %:chtMultiRegionSimpleFoam chtMultiRegionFoam
-%{%(multiRegionFluidNames/0%)
+%{%(multiRegionFluidNames%)
 %[_header%]
 FoamFile
 {
     version     2.0;
     format      ascii;
     class       dictionary;
-    location    "constant/%(multiRegionFluidNames/0%)";
+    location    "constant/%(multiRegionFluidNames/%(0%)%)";
     object      thermophysicalProperties;
 }
 // * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
@@ -17,7 +17,7 @@ thermoType
     type            heRhoThermo;
     mixture         pureMixture;
     specie          specie;
-%{%(fluidProperties/0/Type%)
+%{%(fluidProperties/%(0%)/Type%)
 %:Incompressible
     equationOfState icoPolynomial;
     thermo          hPolynomial;
@@ -46,31 +46,31 @@ mixture
     specie
     {
         nMoles          1;
-        molWeight       %(fluidProperties/0/MolarMass%);
+        molWeight       %(fluidProperties/%(0%)/MolarMass%);
     }
-%{%(fluidProperties/0/Type%)
+%{%(fluidProperties/%(0%)/Type%)
 %:Incompressible
     equationOfState
     {
-        rhoCoeffs<8>     (%(fluidProperties/0/DensityPolynomial%));
+        rhoCoeffs<8>     (%(fluidProperties/%(0%)/DensityPolynomial%));
     }
     thermodynamics
     {
-        CpCoeffs<8>     (%(fluidProperties/0/CpPolynomial%));
+        CpCoeffs<8>     (%(fluidProperties/%(0%)/CpPolynomial%));
         Hf              0;
         Sf              0;
     }
     transport
     {
-        muCoeffs<8>     (%(fluidProperties/0/DynamicViscosityPolynomial%));
-        kappaCoeffs<8>  (%(fluidProperties/0/ThermalConductivityPolynomial%));
+        muCoeffs<8>     (%(fluidProperties/%(0%)/DynamicViscosityPolynomial%));
+        kappaCoeffs<8>  (%(fluidProperties/%(0%)/ThermalConductivityPolynomial%));
     }
 %:default
     thermodynamics
     {
 %{%(physics/Turbulence%)
 %:Inviscid
-        Cp              %(fluidProperties/0/Cp%);
+        Cp              %(fluidProperties/%(0%)/Cp%);
         Hf              0;
 %:default
 %{%(system/ChtReactingThermo%)
@@ -78,10 +78,10 @@ mixture
         Tlow            100;
         Thigh           6000;
         Tcommon         1000;
-        highCpCoeffs    (%(fluidProperties/0/ChtJanafCoeffs%));
-        lowCpCoeffs     (%(fluidProperties/0/ChtJanafCoeffs%));
+        highCpCoeffs    (%(fluidProperties/%(0%)/ChtJanafCoeffs%));
+        lowCpCoeffs     (%(fluidProperties/%(0%)/ChtJanafCoeffs%));
 %:False
-        Cp              %(fluidProperties/0/Cp%);
+        Cp              %(fluidProperties/%(0%)/Cp%);
         Hf              0;
 %}
 %}
@@ -93,13 +93,13 @@ mixture
         mu              0;
         Pr              1;
 %:default
-        As              %(fluidProperties/0/SutherlandConstant%);
-        Ts              %(fluidProperties/0/SutherlandTemperature%);
+        As              %(fluidProperties/%(0%)/SutherlandConstant%);
+        Ts              %(fluidProperties/%(0%)/SutherlandTemperature%);
 %}
     }
 %}
 }
 
 // ************************************************************************* //
-%} constant/%(0%)/thermophysicalProperties
+%} constant/%(multiRegionFluidNames/%(0%)%)/thermophysicalProperties
 %}

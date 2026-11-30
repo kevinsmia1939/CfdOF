@@ -3,7 +3,6 @@
 # SPDX-FileCopyrightText: © 2026 Kavin Teenakul <andythe_great@protonmail.com>
 # SPDX-FileNotice: Part of the CfdOF addon.
 
-import math
 import os
 import FreeCAD
 
@@ -14,20 +13,6 @@ from CfdOF.CfdTools import addObjectProperty
 
 translate = FreeCAD.Qt.translate
 QT_TRANSLATE_NOOP = FreeCAD.Qt.QT_TRANSLATE_NOOP
-
-
-def solidInitialTemperature(text):
-    """Return a temperature in kelvin, or None to inherit the analysis value."""
-    text = text.strip()
-    if not text:
-        return None
-    try:
-        kelvin = FreeCAD.Units.Quantity(text).getValueAs("K").Value
-    except (ValueError, TypeError, RuntimeError):
-        raise ValueError("Enter an initial temperature with units, for example 350 K.") from None
-    if not math.isfinite(kelvin) or kelvin <= 0:
-        raise ValueError("The initial temperature must be above absolute zero.")
-    return kelvin
 
 
 def makeCfdSolidMaterial(name):

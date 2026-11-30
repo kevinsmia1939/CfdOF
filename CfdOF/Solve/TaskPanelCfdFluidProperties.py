@@ -52,6 +52,27 @@ class TaskPanelCfdFluidProperties:
                                                              'Gui', "TaskPanelCfdFluidProperties.ui"))
 
         self.material = self.obj.Material
+        saved_type = self.material.get('Type')
+        if self.physics_obj.Phase == 'MultiRegion':
+            analysis = CfdTools.getParentAnalysisObject(obj)
+            self.fluidMeshes = [None] + [
+                mesh for mesh in CfdTools.getMeshObjects(analysis)
+                if str(getattr(mesh.Part, 'RegionRole', '')).lower() == 'fluid'
+            ]
+            self.regionMesh = QtGui.QComboBox()
+            self.regionMesh.addItems(["Default for unassigned fluid regions"] +
+                                     [CfdTools.getRegionName(mesh) for mesh in self.fluidMeshes[1:]])
+            if obj.ChtRegionMesh in self.fluidMeshes:
+                self.regionMesh.setCurrentIndex(self.fluidMeshes.index(obj.ChtRegionMesh))
+            else:
+                self.regionMesh.setCurrentIndex(-1)
+            self.initialTemperature = QtGui.QLineEdit(obj.InitialTemperature)
+            self.initialTemperature.setPlaceholderText("Use analysis temperature")
+            self.initialTemperature.setToolTip("Enter a temperature with units, for example 350 K.")
+            region_layout = QtGui.QFormLayout()
+            region_layout.addRow("Fluid region", self.regionMesh)
+            region_layout.addRow("Initial temperature", self.initialTemperature)
+            self.form.layout().insertLayout(0, region_layout)
 
         self.form.compressibleCheckBox.setVisible(self.physics_obj.Flow == "NonIsothermal")
         # Make sure it is checked in the default case since object was initialised with Isothermal
@@ -62,21 +83,21 @@ class TaskPanelCfdFluidProperties:
             self.form.compressibleCheckBox.stateChanged.connect(self.updateUI)
         self.text_boxes = {}
         self.fields = []
+        self.selecting_predefined = True
         self.createUI()
         self.updateUI()
 
-        self.form.PredefinedMaterialLibraryComboBox.currentIndexChanged.connect(self.selectPredefined)
-
-        self.selecting_predefined = True
         try:
-            idx = self.form.PredefinedMaterialLibraryComboBox.findText(self.material['Name'])
-            if idx == -1:
-                # Select first one if not found
-                idx = 0
-            self.form.PredefinedMaterialLibraryComboBox.setCurrentIndex(idx)
-            self.selectPredefined()
+            library = self.form.PredefinedMaterialLibraryComboBox
+            if saved_type == self.material['Type']:
+                idx = library.findText(self.material['Name'])
+                library.setCurrentIndex(idx if idx >= 0 else library.findText('Custom'))
+                self.form.fluidDescriptor.setText(self.material.get('Description', ''))
+            else:
+                self.selectPredefined()
         finally:
             self.selecting_predefined = False
+        self.form.PredefinedMaterialLibraryComboBox.currentIndexChanged.connect(self.selectPredefined)
         self.form.material_name.setText(self.obj.Label)
 
         self.form.saveButton.clicked.connect(self.saveCustomMaterial)
@@ -178,7 +199,6 @@ class TaskPanelCfdFluidProperties:
 
     def saveCustomMaterial(self):
         system_mat_dir = os.path.join(CfdTools.getModulePath(), "Data", "CfdFluidMaterialProperties")
-        custom_mat = CfdTools.getMaterials(CfdTools.getActiveAnalysis())
         d = QtGui.QFileDialog(
             None, "Save Custom Material", system_mat_dir, "FCMat (*.FCMat)")
         d.setDefaultSuffix("FCMat")
@@ -189,10 +209,10 @@ class TaskPanelCfdFluidProperties:
             storeIfChanged(self.obj, 'Label', self.form.material_name.text())
             #makes sure saved name matches what was entered in that task panel session
             f = open(file_name[0], 'w')
-            f.write('; ' + FreeCAD.ActiveDocument.FluidProperties.Label + '\n')
+            f.write('; ' + self.obj.Label + '\n')
             f.write('; \n; FreeCAD Material card: see https://www.freecad.org/wiki/Material \n')
             f.write('\n[FCMat]\n')
-            f.write('Name = ' + FreeCAD.ActiveDocument.FluidProperties.Label + '\n')
+            f.write('Name = ' + self.obj.Label + '\n')
             #self.material['Name'] will always be 'Custom', which makes name unidentifiable in dropdown
             for key in self.material:
                 if key != 'Name':
@@ -202,11 +222,26 @@ class TaskPanelCfdFluidProperties:
             )
 
     def accept(self):
+        if self.physics_obj.Phase == 'MultiRegion':
+            if self.regionMesh.currentIndex() < 0:
+                CfdTools.cfdErrorBox("Select a fluid region or the default assignment.")
+                return False
+            try:
+                temperature = CfdTools.parseInitialTemperature(self.initialTemperature.text())
+            except ValueError as err:
+                CfdTools.cfdErrorBox(str(err))
+                return False
+            mesh = self.fluidMeshes[self.regionMesh.currentIndex()]
+            if mesh != self.obj.ChtRegionMesh:
+                mesh_ref = f"App.ActiveDocument.{mesh.Name}" if mesh else "None"
+                FreeCADGui.doCommand(f"App.ActiveDocument.{self.obj.Name}.ChtRegionMesh = {mesh_ref}")
+            storeIfChanged(self.obj, 'InitialTemperature', '' if temperature is None else f'{temperature:.15g} K')
         doc = FreeCADGui.getDocument(self.obj.Document)
         doc.resetEdit()
         doc.Document.recompute()
         storeIfChanged(self.obj, 'Material', self.material)
         storeIfChanged(self.obj, 'Label', self.form.material_name.text())
+        return True
 
     def reject(self):
         doc = FreeCADGui.getDocument(self.obj.Document)

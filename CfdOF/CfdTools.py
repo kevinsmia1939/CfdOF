@@ -453,6 +453,20 @@ def indexOrDefault(list, findItem, defaultIndex):
         return defaultIndex
 
 
+def parseInitialTemperature(text):
+    """Return a temperature in kelvin, or None to inherit the analysis value."""
+    text = text.strip()
+    if not text:
+        return None
+    try:
+        kelvin = Units.Quantity(text).getValueAs("K").Value
+    except (ValueError, TypeError, RuntimeError):
+        raise ValueError("Enter an initial temperature with units, for example 350 K.") from None
+    if not math.isfinite(kelvin) or kelvin <= 0:
+        raise ValueError("The initial temperature must be above absolute zero.")
+    return kelvin
+
+
 def storeIfChanged(obj, prop, val):
     cur_val = getattr(obj, prop)
     if isinstance(cur_val, Units.Quantity):

@@ -1,27 +1,27 @@
 %{%(solver/SolverName%)
 %:chtMultiRegionSimpleFoam chtMultiRegionFoam
-%{%(multiRegionFluidNames/0%)
+%{%(multiRegionFluidNames%)
 %[_header%]
 FoamFile
 {
     version     2.0;
     format      ascii;
     class       volScalarField;
-    location    "0/%(multiRegionFluidNames/0%)";
+    location    "0/%(multiRegionFluidNames/%(0%)%)";
     object      T;
 }
 // * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
 
 dimensions      [0 0 0 1 0 0 0];
 
-internalField   uniform %(initialValues/Temperature%);
+internalField   uniform %(fluidRegionInitialTemperatures/%(0%)%);
 
 boundaryField
 {
-%{%(multiRegionFluidBoundariesByRegion/%(multiRegionFluidNames/0%)%)
-%{%(multiRegionFluidBoundariesByRegion/%(multiRegionFluidNames/0%)/%(0%)/BoundaryType%)
+%{%(multiRegionFluidBoundariesByRegion/%(multiRegionFluidNames/%(0%)%)%)
+%{%(boundaries/%(0%)/BoundaryType%)
 %:wall
-%{%(multiRegionFluidBoundariesByRegion/%(multiRegionFluidNames/0%)/%(0%)/BoundarySubType%)
+%{%(boundaries/%(0%)/BoundarySubType%)
 %:regionCoupledWall
     %(0%)
     {
@@ -48,21 +48,21 @@ boundaryField
     %(0%)
     {
         type        inletOutlet;
-        inletValue  uniform %(multiRegionFluidBoundariesByRegion/%(multiRegionFluidNames/0%)/%(0%)/Temperature%);
-        value       uniform %(multiRegionFluidBoundariesByRegion/%(multiRegionFluidNames/0%)/%(0%)/Temperature%);
+        inletValue  uniform %(boundaries/%(0%)/Temperature%);
+        value       uniform %(boundaries/%(0%)/Temperature%);
     }
 %:outlet
     %(0%)
     {
         type        inletOutlet;
-        inletValue  uniform %(multiRegionFluidBoundariesByRegion/%(multiRegionFluidNames/0%)/%(0%)/Temperature%);
+        inletValue  uniform %(boundaries/%(0%)/Temperature%);
         value       $internalField;
     }
 %:open
     %(0%)
     {
         type        inletOutlet;
-        inletValue  uniform %(multiRegionFluidBoundariesByRegion/%(multiRegionFluidNames/0%)/%(0%)/Temperature%);
+        inletValue  uniform %(boundaries/%(0%)/Temperature%);
         value       $internalField;
     }
 %:constraint
@@ -75,7 +75,7 @@ boundaryField
 %{%(multiRegionUseSplitMeshRegions%)
 %:True
 %{%(multiRegionSolidNames%)
-    %(multiRegionFluidNames/0%)_to_%(multiRegionSolidNames/%(0%)%)
+    %(multiRegionFluidNames/%(1%)%)_to_%(multiRegionSolidNames/%(0%)%)
     {
         type            compressible::turbulentTemperatureCoupledBaffleMixed;
         value           $internalField;
@@ -92,5 +92,5 @@ boundaryField
 }
 
 // ************************************************************************* //
-%} 0/%(0%)/T
+%} 0/%(multiRegionFluidNames/%(0%)%)/T
 %}

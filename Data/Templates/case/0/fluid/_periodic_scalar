@@ -1,4 +1,4 @@
-%{%(multiRegionFluidPeriodicsByRegion/%(multiRegionFluidNames/0%)%)
+%{%(multiRegionFluidPeriodicsByRegion/%(multiRegionFluidNames/%(0%)%)%)
     %(0%)_on_%(0%)_master
     {
         type            nonConformalCyclic;

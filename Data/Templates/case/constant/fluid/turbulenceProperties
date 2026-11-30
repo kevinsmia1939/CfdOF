@@ -1,13 +1,13 @@
 %{%(solver/SolverName%)
 %:chtMultiRegionSimpleFoam chtMultiRegionFoam
-%{%(multiRegionFluidNames/0%)
+%{%(multiRegionFluidNames%)
 %[_header%]
 FoamFile
 {
     version     2.0;
     format      ascii;
     class       dictionary;
-    location    "constant/%(multiRegionFluidNames/0%)";
+    location    "constant/%(multiRegionFluidNames/%(0%)%)";
     object      turbulenceProperties;
 }
 // * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
@@ -55,5 +55,5 @@ simulationType  laminar;
 %}
 
 // ************************************************************************* //
-%} constant/%(0%)/turbulenceProperties
+%} constant/%(multiRegionFluidNames/%(0%)%)/turbulenceProperties
 %}

@@ -104,6 +104,11 @@ class CfdMaterial:
         )
 
         # Compatibility with FEM material object
+        addObjectProperty(obj, "ChtRegionMesh", None, "App::PropertyLink", "CHT region",
+                          QT_TRANSLATE_NOOP("App::Property", "Fluid mesh assigned to these properties"))
+        addObjectProperty(obj, "InitialTemperature", "", "App::PropertyString", "CHT region",
+                          QT_TRANSLATE_NOOP("App::Property", "Initial temperature with units. Leave blank to use the analysis value."))
+
         if addObjectProperty(
             obj,
             "Category",

@@ -10,7 +10,6 @@ if FreeCAD.GuiUp:
     from PySide import QtGui
 from CfdOF import CfdTools, CfdFaceSelectWidget
 from CfdOF.CfdTools import setQuantity, getQuantity, storeIfChanged
-from CfdOF.Solve.CfdSolidMaterial import solidInitialTemperature
 
 translate = FreeCAD.Qt.translate
 
@@ -166,7 +165,7 @@ class TaskPanelCfdSolidProperties:
 
     def accept(self):
         try:
-            temperature = solidInitialTemperature(self.form.inputInitialTemperature.text())
+            temperature = CfdTools.parseInitialTemperature(self.form.inputInitialTemperature.text())
         except ValueError as err:
             CfdTools.cfdErrorBox(str(err))
             return False
