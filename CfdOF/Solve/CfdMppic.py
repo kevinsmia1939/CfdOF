@@ -80,6 +80,7 @@ def _addProperties(obj):
     add = CfdTools.addObjectProperty
     group = "MPPICFoam"
     add(obj, "MppicEnabled", False, "App::PropertyBool", group, "Use the MPPICFoam particle solver")
+    add(obj, "MppicImplicitPacking", True, "App::PropertyBool", group, "Apply implicit particle packing stress")
     for name, default, label in NUMERIC_FIELDS:
         kind = "App::PropertyInteger" if isinstance(default, int) else "App::PropertyFloat"
         add(obj, name, default, kind, group, label)
@@ -206,10 +207,19 @@ class TaskPanelCfdMppic:
         settings.setEnabled(self.enabled.isChecked())
         self.enabled.toggled.connect(settings.setEnabled)
         layout.addRow(settings)
+        self.packingModel = QtGui.QComboBox()
+        self.packingModel.addItems(["None (dilute cloud)", "Implicit (Harris–Crighton)"])
+        self.packingModel.setCurrentIndex(int(obj.MppicImplicitPacking))
+        self.packingModel.setToolTip("Implicit packing adds particle stress in crowded regions.")
         self.fields = {}
         for name, _, label in NUMERIC_FIELDS:
+            if name == "MppicPackingFraction":
+                form.addRow("Particle packing model", self.packingModel)
             self.fields[name] = QtGui.QLineEdit(str(getattr(obj, name)))
             form.addRow(label, self.fields[name])
+        self.fields["MppicPackingFraction"].setToolTip(
+            "Maximum local solids fraction, from 0 to 1. A value of 0.6 means 60% solids by volume."
+        )
         for name, _, label in VECTOR_FIELDS:
             self.fields[name] = QtGui.QLineEdit(" ".join(map(str, getattr(obj, name))))
             form.addRow(label, self.fields[name])
@@ -255,6 +265,7 @@ class TaskPanelCfdMppic:
                     values[name] = type(default)(self.fields[name].text())
                 for name, _, _ in VECTOR_FIELDS:
                     values[name] = parseVector(self.fields[name].text())
+                values["MppicImplicitPacking"] = self.packingModel.currentIndex() == 1
                 values["MppicInjectionMode"] = INJECTION_MODES[self.mode.currentIndex()]
                 if values["MppicInjectionMode"] == INJECTION_MODES[1]:
                     values["MppicNumberDensity"] = float(self.numberDensity.text())

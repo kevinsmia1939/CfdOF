@@ -491,6 +491,7 @@ class CfdCaseWriterFoam:
             if particles['MppicInjectionTime'] >= solver_settings['EndTime']:
                 raise ValueError("MPPICFoam injection time must be before the simulation end time.")
             self.settings['mppic'] = dict(particles, **CfdMppic.particleSettings(particles))
+            self.settings['mppic'].setdefault('MppicImplicitPacking', True)
             self.settings['mppicCarrierForce'] = bool(
                 self.mean_velocity_force_obj or self.mean_velocity_force_cellzone_objs)
             # potentialFoam uses the ungrouped U field; use the selected initial fields here.

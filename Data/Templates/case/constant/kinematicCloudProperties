@@ -93,6 +93,8 @@ subModels
     }
     stochasticCollisionModel none;
     surfaceFilmModel none;
+%{%(mppic/MppicImplicitPacking%)
+%:True
     packingModel implicit;
     implicitCoeffs
     {
@@ -109,6 +111,9 @@ subModels
             alphaPacked %(mppic/MppicPackingFraction%);
         }
     }
+%:False
+    packingModel none;
+%}
     dampingModel none;
     isotropyModel none;
 }
