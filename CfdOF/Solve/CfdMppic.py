@@ -25,8 +25,8 @@ NUMERIC_FIELDS = (
     ("MppicPackingFraction", 0.6, "Maximum particle volume fraction"),
 )
 VECTOR_FIELDS = (
-    ("MppicInitialVelocity", (0.0, 0.0, 0.0), "Particle velocity (m/s), X Y Z"),
-    ("MppicGravity", (0.0, -9.81, 0.0), "Gravity (m/s²), X Y Z"),
+    ("MppicInitialVelocity", (0.0, 0.0, 0.0), "Initial particle velocity (m/s)"),
+    ("MppicGravity", (0.0, -9.81, 0.0), "Gravity (m/s²)"),
 )
 
 
@@ -221,8 +221,17 @@ class TaskPanelCfdMppic:
             "Maximum local solids fraction, from 0 to 1. A value of 0.6 means 60% solids by volume."
         )
         for name, _, label in VECTOR_FIELDS:
-            self.fields[name] = QtGui.QLineEdit(" ".join(map(str, getattr(obj, name))))
-            form.addRow(label, self.fields[name])
+            row = QtGui.QHBoxLayout()
+            self.fields[name] = []
+            for axis, value in zip("XYZ", getattr(obj, name)):
+                component = QtGui.QLineEdit(str(value))
+                component.setAccessibleName(f"{label} {axis}")
+                axis_label = QtGui.QLabel(axis)
+                axis_label.setBuddy(component)
+                row.addWidget(axis_label)
+                row.addWidget(component, 1)
+                self.fields[name].append(component)
+            form.addRow(label, row)
         self.mode = QtGui.QComboBox()
         self.mode.addItems(INJECTION_MODES)
         self.mode.setCurrentIndex(INJECTION_MODES.index(obj.MppicInjectionMode))
@@ -263,8 +272,11 @@ class TaskPanelCfdMppic:
             try:
                 for name, default, _ in NUMERIC_FIELDS:
                     values[name] = type(default)(self.fields[name].text())
-                for name, _, _ in VECTOR_FIELDS:
-                    values[name] = parseVector(self.fields[name].text())
+                for name, _, label in VECTOR_FIELDS:
+                    try:
+                        values[name] = tuple(float(component.text()) for component in self.fields[name])
+                    except ValueError:
+                        raise ValueError(f"{label} requires a number for each of X, Y, and Z.") from None
                 values["MppicImplicitPacking"] = self.packingModel.currentIndex() == 1
                 values["MppicInjectionMode"] = INJECTION_MODES[self.mode.currentIndex()]
                 if values["MppicInjectionMode"] == INJECTION_MODES[1]:
