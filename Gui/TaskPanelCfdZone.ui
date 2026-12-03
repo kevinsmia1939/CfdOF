@@ -49,6 +49,13 @@
          <enum>QFrame::Raised</enum>
         </property>
         <layout class="QGridLayout" name="gridLayout_7">
+         <item row="11" column="0" colspan="3">
+          <widget class="QPushButton" name="buttonGeneratePorousCoefficients">
+           <property name="text">
+            <string>Generate coefficients…</string>
+           </property>
+          </widget>
+         </item>
          <item row="5" column="0" colspan="3">
           <widget class="QLabel" name="label_11">
            <property name="toolTip">

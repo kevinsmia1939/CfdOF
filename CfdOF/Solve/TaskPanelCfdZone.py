@@ -24,12 +24,14 @@
 #                                                                              #
 ################################################################################
 
+import math
 import os
 import os.path
 import numpy
 import FreeCAD
 if FreeCAD.GuiUp:
     import FreeCADGui
+    from PySide import QtGui
 from CfdOF import CfdTools
 from CfdOF.CfdTools import getQuantity, setQuantity, indexOrDefault, storeIfChanged
 from CfdOF.Solve import CfdZone
@@ -58,6 +60,7 @@ class TaskPanelCfdZone:
             self.form.framePorousZone.setVisible(True)
 
             self.form.comboBoxCorrelation.currentIndexChanged.connect(self.updateUI)
+            self.form.buttonGeneratePorousCoefficients.clicked.connect(self.generatePorousCoefficients)
 
             self.form.e1x.textEdited.connect(self.e1Changed)
             self.form.e1y.textEdited.connect(self.e1Changed)
@@ -179,6 +182,71 @@ class TaskPanelCfdZone:
         self.form.inputTemperature.setEnabled(self.form.checkTemperature.isChecked())
         self.form.inputVolumeFraction.setEnabled(self.form.checkAlpha.isChecked())
         self.form.comboFluid.setEnabled(self.form.checkAlpha.isChecked())
+
+    def generatePorousCoefficients(self):
+        dialog = QtGui.QDialog(self.form)
+        dialog.setWindowTitle("Generate porous resistance coefficients")
+        form = QtGui.QFormLayout(dialog)
+        preset = QtGui.QComboBox()
+        preset.addItems(["Packed bed (Ergun)", "Darcy flow (known permeability)"])
+        porosity = QtGui.QLineEdit()
+        porosity.setPlaceholderText("Example: 0.4")
+        diameter = QtGui.QLineEdit()
+        diameter.setPlaceholderText("Example: 1")
+        permeability = QtGui.QLineEdit()
+        permeability.setPlaceholderText("Example: 1e-10")
+        form.addRow("Preset", preset)
+        form.addRow("Porosity (void fraction)", porosity)
+        form.addRow("Particle diameter (mm)", diameter)
+        form.addRow("Permeability (m²)", permeability)
+        note = QtGui.QLabel("Applies the same coefficients in all three directions.")
+        note.setWordWrap(True)
+        form.addRow(note)
+        error = QtGui.QLabel()
+        error.setWordWrap(True)
+        form.addRow(error)
+        buttons = QtGui.QDialogButtonBox(QtGui.QDialogButtonBox.Ok | QtGui.QDialogButtonBox.Cancel)
+        buttons.accepted.connect(dialog.accept)
+        buttons.rejected.connect(dialog.reject)
+        form.addRow(buttons)
+
+        def updateInputs(index):
+            for field, visible in ((porosity, index == 0), (diameter, index == 0), (permeability, index == 1)):
+                field.setVisible(visible)
+                form.labelForField(field).setVisible(visible)
+            error.clear()
+
+        preset.currentIndexChanged.connect(updateInputs)
+        updateInputs(0)
+        while dialog.exec():
+            try:
+                if preset.currentIndex() == 0:
+                    void_fraction = float(porosity.text())
+                    size = float(diameter.text()) * 1e-3
+                    if not (0 < void_fraction < 1 and math.isfinite(size) and size > 0):
+                        raise ValueError
+                    solid_fraction = 1 - void_fraction
+                    d = 150 * solid_fraction**2 / (void_fraction**3 * size**2)
+                    # OpenFOAM applies half of the supplied Forchheimer coefficient.
+                    f = 3.5 * solid_fraction / (void_fraction**3 * size)
+                else:
+                    k = float(permeability.text())
+                    if not math.isfinite(k) or k <= 0:
+                        raise ValueError
+                    d, f = 1/k, 0
+                if not (math.isfinite(d) and math.isfinite(f) and d > 0):
+                    raise ValueError
+            except (ValueError, ArithmeticError):
+                if preset.currentIndex() == 0:
+                    error.setText("Enter porosity between 0 and 1 and a positive particle diameter in mm.")
+                else:
+                    error.setText("Enter a positive finite permeability in m².")
+                continue
+            for field in (self.form.dx, self.form.dy, self.form.dz):
+                setQuantity(field, f"{d:.15g} 1/m^2")
+            for field in (self.form.fx, self.form.fy, self.form.fz):
+                setQuantity(field, f"{f:.15g} 1/m")
+            return
 
     # One of the e vector edit boxes loses focus
     def e1Done(self):
