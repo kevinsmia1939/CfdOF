@@ -129,7 +129,7 @@ class CfdPhysicsModel:
         if addObjectProperty(
             obj,
             "Flow",
-            ["Isothermal", "NonIsothermal", "HighMachCompressible"],
+            ["Isothermal", "NonIsothermal", "HighMachCompressible", "Reacting"],
             "App::PropertyEnumeration",
             "Physics modelling",
             QT_TRANSLATE_NOOP("App::Property", "Flow algorithm"),

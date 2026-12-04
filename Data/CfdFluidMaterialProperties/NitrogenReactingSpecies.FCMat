@@ -1,0 +1,25 @@
+; Gas-phase species properties from GRI-Mech 3.0.
+
+[FCMat]
+Name = Nitrogen
+Type = ReactingSpecies
+Description = Nitrogen ideal-gas species for reacting mixtures
+SpeciesName = N2
+SpeciesRole = Diluent
+ElementalComposition = N:2
+MolarMass = 0.028014 kg/mol
+EquationOfState = IdealGas
+ThermoModel = NASA7
+TLow = 300 K
+TCommon = 1000 K
+THigh = 5000 K
+LowCpCoeffs = 3.298677 0.0014082404 -3.963222e-06 5.641515e-09 -2.444854e-12 -1020.8999 3.950372
+HighCpCoeffs = 2.92664 0.0014879768 -5.68476e-07 1.0097038e-10 -6.753351e-15 -922.7977 5.980528
+TransportModel = GasKineticTheory
+MolecularGeometry = linear
+LennardJonesDiameter = 3.621e-10 m
+LennardJonesWellDepthOverBoltzmann = 97.53 K
+Polarizability = 1.76e-30 m^3
+RotationalRelaxation = 4.0
+ReferenceSource = GRI-Mech 3.0 species thermodynamics and transport data
+SourceURL = https://github.com/Cantera/cantera/blob/v3.1.0/data/gri30.yaml

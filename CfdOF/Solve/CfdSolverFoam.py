@@ -226,6 +226,30 @@ class CfdSolverFoam(object):
             ),
         )
 
+        addObjectProperty(
+            obj, "ReactingCaseTemplate", "", "App::PropertyString", "Reacting flow",
+            QT_TRANSLATE_NOOP("App::Property", "Path to a prepared OpenCFD reactingFoam case for fields and chemistry"),
+        )
+
+        addObjectProperty(
+            obj, "ReactingGuiFields", False, "App::PropertyBool", "Reacting flow",
+            QT_TRANSLATE_NOOP("App::Property", "Generate reacting flow fields from FreeCAD settings"),
+        )
+        addObjectProperty(
+            obj, "ReactingMixtures", "", "App::PropertyString", "Reacting flow",
+            QT_TRANSLATE_NOOP("App::Property", "Saved initial and boundary species mass fractions"),
+        )
+
+        for name, value, kind, description in (
+            ("IgnitionEnabled", False, "Bool", "Enable the reacting flow ignition kernel"),
+            ("IgnitionCentre", FreeCAD.Vector(), "Vector", "Ignition centre in model coordinates (mm)"),
+            ("IgnitionRadius", "2 mm", "Length", "Radius of the heated region"),
+            ("IgnitionStart", "1 s", "Time", "Time at which ignition starts"),
+            ("IgnitionDuration", "0.3 s", "Time", "Duration of the temperature constraint"),
+            ("IgnitionTemperature", "550 K", "Quantity", "Temperature applied to the ignition region"),
+        ):
+            addObjectProperty(obj, name, value, "App::Property" + kind, "Ignition", description)
+
         if addObjectProperty(
             obj,
             "StartFrom",

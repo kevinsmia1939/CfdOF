@@ -1,5 +1,5 @@
 %{%(solver/SolverName%)
-%:buoyantSimpleFoam buoyantPimpleFoam hisa
+%:buoyantSimpleFoam buoyantPimpleFoam hisa reactingFoam
 %{%(physics/Turbulence%)
 %:RANS DES LES
 %[_header%]

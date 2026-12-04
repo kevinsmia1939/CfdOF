@@ -37,9 +37,11 @@ from CfdOF import CfdTools
 from CfdOF.CfdTools import getQuantity, setQuantity, indexOrDefault, storeIfChanged
 from CfdOF import CfdFaceSelectWidget
 from CfdOF.Solve import CfdFluidBoundary
+from CfdOF.Solve.ReactingFlow import FEEDS
 from CfdOF.Solve.VelocityExpression import compileVelocityExpression, VELOCITY_EXPRESSION_SUBTYPES
 
 translate = FreeCAD.Qt.translate
+
 
 class TaskPanelCfdFluidBoundary:
     """ Task panel for adding fluid boundary """
@@ -66,6 +68,11 @@ class TaskPanelCfdFluidBoundary:
 
         ui_path = os.path.join(CfdTools.getModulePath(), 'Gui', "TaskPanelCfdFluidBoundary.ui")
         self.form = FreeCADGui.PySideUic.loadUi(ui_path)
+
+        for key, (label, _) in FEEDS.items():
+            self.form.comboReactingFeed.addItem(label, key)
+        self.form.comboReactingFeed.setCurrentIndex(
+            max(0, self.form.comboReactingFeed.findData(self.obj.ReactingFeed)))
 
         self.form.buttonDirection.setCheckable(True)
         # Annoyingly can't find a way to set ID's for button group from .ui file...
@@ -280,6 +287,12 @@ class TaskPanelCfdFluidBoundary:
         turb_enabled = CfdFluidBoundary.BOUNDARY_UI[type_index][subtype_index][3]
         self.form.turbulenceFrame.setVisible(turb_enabled and self.turb_model is not None)
 
+        show_reacting_feed = (
+            self.physics_model.Flow == 'Reacting' and
+            self.obj.BoundaryType in ('inlet', 'open') and not getattr(self.obj, 'SolidBoundary', False))
+        self.form.labelReactingFeed.setVisible(show_reacting_feed)
+        self.form.comboReactingFeed.setVisible(show_reacting_feed)
+
         alpha_enabled = CfdFluidBoundary.BOUNDARY_UI[type_index][subtype_index][4]
         self.form.volumeFractionsFrame.setVisible(alpha_enabled and len(self.material_objs) > 1)
         if getattr(self.obj, 'SolidBoundary', False):
@@ -482,6 +495,8 @@ class TaskPanelCfdFluidBoundary:
         if self.obj.BoundarySubType != self.BoundarySubTypeOrig:
             FreeCADGui.doCommand(
                 "FreeCAD.ActiveDocument.{}.BoundarySubType = '{}'".format(self.obj.Name, self.obj.BoundarySubType))
+        if self.physics_model.Flow == 'Reacting' and self.obj.BoundaryType in ('inlet', 'open'):
+            storeIfChanged(self.obj, 'ReactingFeed', self.form.comboReactingFeed.currentData())
         storeIfChanged(self.obj, 'ThermalBoundaryType',
                        CfdFluidBoundary.THERMAL_BOUNDARY_TYPES[self.form.comboThermalBoundaryType.currentIndex()])
 

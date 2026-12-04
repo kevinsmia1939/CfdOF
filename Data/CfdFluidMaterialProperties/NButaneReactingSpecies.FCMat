@@ -1,0 +1,20 @@
+; Gas-phase species properties. See the reference in this card.
+
+[FCMat]
+Name = n-Butane
+Type = ReactingSpecies
+Description = n-Butane ideal-gas fuel species for reacting mixtures
+SpeciesName = NC4H10
+SpeciesRole = Fuel
+ElementalComposition = C:4 H:10
+MolarMass = 0.058124 kg/mol
+EquationOfState = IdealGas
+ThermoModel = NASA7
+TLow = 200 K
+TCommon = 1000 K
+THigh = 6000 K
+LowCpCoeffs = 6.14746806 0.000155947389 9.67913517e-05 -1.2548391e-07 4.97816555e-11 -17599.4402 -1.09409879
+HighCpCoeffs = 9.44535834 0.0257858073 -9.23619122e-06 1.48632755e-09 -8.87897158e-14 -20138.2165 -26.3470076
+ReferenceSource = NASA gas thermodynamics database as distributed with Cantera
+SourceURL = https://github.com/Cantera/cantera/blob/v3.1.0/data/nasa_gas.yaml
+SourceSpeciesName = C4H10,n-butane

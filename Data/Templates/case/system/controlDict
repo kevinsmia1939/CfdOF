@@ -53,6 +53,10 @@ adjustTimeStep  yes;
 
 maxCo           %(solver/MaxCFLNumber%);
 
+%{%(solver/IgnitionMaxTimeStep%)
+maxDeltaT       %(solver/IgnitionMaxTimeStep%);
+%}
+
 %{%(solver/SolverName%)
 %:chtMultiRegionFoam
 maxDeltaT       %(solver/TimeStep%);

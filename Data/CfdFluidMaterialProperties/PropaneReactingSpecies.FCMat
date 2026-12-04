@@ -1,0 +1,24 @@
+; Gas-phase species properties. See the reference in this card.
+
+[FCMat]
+Name = Propane
+Type = ReactingSpecies
+Description = Propane ideal-gas fuel species for reacting mixtures
+SpeciesName = C3H8
+SpeciesRole = Fuel
+ElementalComposition = C:3 H:8
+MolarMass = 0.044097 kg/mol
+EquationOfState = IdealGas
+ThermoModel = NASA7
+TLow = 300 K
+TCommon = 1000 K
+THigh = 5000 K
+LowCpCoeffs = 0.93355381 0.026424579 6.1059727e-06 -2.1977499e-08 9.5149253e-12 -13958.52 19.201691
+HighCpCoeffs = 7.5341368 0.018872239 -6.2718491e-06 9.1475649e-10 -4.7838069e-14 -16467.516 -17.892349
+TransportModel = GasKineticTheory
+MolecularGeometry = nonlinear
+LennardJonesDiameter = 4.982e-10 m
+LennardJonesWellDepthOverBoltzmann = 266.8 K
+RotationalRelaxation = 1.0
+ReferenceSource = GRI-Mech 3.0 species thermodynamics and transport data
+SourceURL = https://github.com/Cantera/cantera/blob/v3.1.0/data/gri30.yaml

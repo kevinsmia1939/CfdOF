@@ -361,6 +361,16 @@
            </property>
           </widget>
          </item>
+         <item row="4" column="0">
+          <widget class="QCheckBox" name="checkBoxReacting">
+           <property name="text">
+            <string>Reacting flow (reactingFoam)</string>
+           </property>
+           <property name="toolTip">
+            <string>Use the built-in methane oxidation mechanism with single-phase transient flow.</string>
+           </property>
+          </widget>
+         </item>
         </layout>
        </widget>
       </item>

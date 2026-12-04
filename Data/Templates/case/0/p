@@ -74,7 +74,12 @@ boundaryField
         U           U.carrier;
         phi         phi.carrier;
 %}
+%{%(solver/SolverName%)
+%:reactingFoam
+        p0          uniform %(boundaries/%(0%)/Pressure%);
+%:default
         p0          uniform %(boundaries/%(0%)/KinematicPressure%);
+%}
         value       $internalField;
 %}
     }
@@ -90,7 +95,12 @@ boundaryField
         value       uniform %(boundaries/%(0%)/Pressure%);
 %:default
         type        fixedValue;
+%{%(solver/SolverName%)
+%:reactingFoam
+        value       uniform %(boundaries/%(0%)/Pressure%);
+%:default
         value       uniform %(boundaries/%(0%)/KinematicPressure%);
+%}
 %}
     }
 %:uniformVelocityInlet
@@ -116,6 +126,9 @@ boundaryField
     %(0%)
     {
 %{%(solver/SolverName%)
+%:reactingFoam
+        type        fixedValue;
+        value       uniform %(boundaries/%(0%)/Pressure%);
 %:hisa
         type        characteristicPressureInletOutletPressure;
         U           ( %(boundaries/%(0%)/Ux%) %(boundaries/%(0%)/Uy%) %(boundaries/%(0%)/Uz%) );
@@ -128,7 +141,12 @@ boundaryField
         U           U.carrier;
         phi         phi.carrier;
 %}
+%{%(solver/SolverName%)
+%:reactingFoam
+        p0          uniform %(boundaries/%(0%)/Pressure%);
+%:default
         p0          uniform %(boundaries/%(0%)/KinematicPressure%);
+%}
 %}
         value       $internalField;
     }
@@ -176,7 +194,12 @@ boundaryField
         U           U.carrier;
         phi         phi.carrier;
 %}
+%{%(solver/SolverName%)
+%:reactingFoam
+        p0          uniform %(boundaries/%(0%)/Pressure%);
+%:default
         p0          uniform %(boundaries/%(0%)/KinematicPressure%);
+%}
 %}
         value       $internalField;
     }

@@ -67,6 +67,7 @@ class TaskPanelCfdPhysicsSelection:
         self.form.radioButtonDES.toggled.connect(self.updateUI)
         self.form.radioButtonLES.toggled.connect(self.updateUI)
 
+        self.form.checkBoxReacting.toggled.connect(self.updateUI)
         self.load()
 
     def load(self):
@@ -88,6 +89,7 @@ class TaskPanelCfdPhysicsSelection:
         # Flow
         self.form.checkBoxIsothermal.setChecked(self.obj.Flow == 'Isothermal')
         self.form.checkBoxHighMach.setChecked(self.obj.Flow == 'HighMachCompressible')
+        self.form.checkBoxReacting.setChecked(self.obj.Flow == 'Reacting')
 
         # Turbulence
         if self.obj.Turbulence == 'Inviscid':
@@ -131,11 +133,21 @@ class TaskPanelCfdPhysicsSelection:
         self.form.FlowFrame.setVisible(True)
         self.form.turbulenceFrame.setVisible(True)
 
+        reacting = self.form.checkBoxReacting.isChecked()
+        if reacting:
+            self.form.radioButtonTransient.setChecked(True)
+            self.form.radioButtonSinglePhase.setChecked(True)
+            self.form.checkBoxIsothermal.setChecked(False)
+            self.form.checkBoxHighMach.setChecked(False)
+            self.form.viscousCheckBox.setChecked(True)
+        self.form.radioButtonSteady.setEnabled(not reacting)
+        self.form.radioButtonMultiRegion.setEnabled(not reacting)
+
         multi_region = self.form.radioButtonMultiRegion.isChecked()
 
         # Steady / transient
         transient = self.form.radioButtonTransient.isChecked()
-        self.form.radioButtonFreeSurface.setEnabled(transient and not multi_region)
+        self.form.radioButtonFreeSurface.setEnabled(transient and not multi_region and not reacting)
         advanced_turbulence = transient and not multi_region
         if not advanced_turbulence:
             if self.form.radioButtonDES.isChecked() or self.form.radioButtonLES.isChecked():
@@ -151,9 +163,8 @@ class TaskPanelCfdPhysicsSelection:
             self.form.checkBoxIsothermal.setEnabled(False)
             self.form.checkBoxHighMach.setChecked(False)
             self.form.checkBoxHighMach.setEnabled(False)
-        else:
-            self.form.checkBoxHighMach.setEnabled(not self.form.checkBoxIsothermal.isChecked())
 
+        self.form.viscousCheckBox.setEnabled(not reacting)
         # Gravity
         self.form.gravityFrame.setEnabled(
             self.form.radioButtonFreeSurface.isChecked() or multi_region or
@@ -176,11 +187,11 @@ class TaskPanelCfdPhysicsSelection:
             self.form.checkBoxIsothermal.setChecked(True)
             self.form.checkBoxIsothermal.setEnabled(False)
         elif not multi_region:
-            self.form.checkBoxIsothermal.setEnabled(True)
+            self.form.checkBoxIsothermal.setEnabled(not reacting)
 
         # High Mach capability (only when not multi-region)
         if not multi_region:
-            self.form.checkBoxHighMach.setEnabled(not self.form.checkBoxIsothermal.isChecked())
+            self.form.checkBoxHighMach.setEnabled(not reacting and not self.form.checkBoxIsothermal.isChecked())
             if self.form.checkBoxIsothermal.isChecked():
                 self.form.checkBoxHighMach.setChecked(False)
 
@@ -231,7 +242,9 @@ class TaskPanelCfdPhysicsSelection:
         elif self.form.radioButtonMultiRegion.isChecked():
             storeIfChanged(self.obj, 'Phase', 'MultiRegion')
 
-        if self.form.checkBoxIsothermal.isChecked():
+        if self.form.checkBoxReacting.isChecked():
+            storeIfChanged(self.obj, 'Flow', 'Reacting')
+        elif self.form.checkBoxIsothermal.isChecked():
             storeIfChanged(self.obj, 'Flow', 'Isothermal')
         elif not self.form.checkBoxIsothermal.isChecked():
             if self.form.checkBoxHighMach.isChecked():

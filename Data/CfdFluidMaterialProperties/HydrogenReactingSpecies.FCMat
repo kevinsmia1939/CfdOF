@@ -1,0 +1,25 @@
+; Gas-phase species properties from GRI-Mech 3.0.
+
+[FCMat]
+Name = Hydrogen
+Type = ReactingSpecies
+Description = Hydrogen ideal-gas species for reacting mixtures
+SpeciesName = H2
+SpeciesRole = Fuel
+ElementalComposition = H:2
+MolarMass = 0.002016 kg/mol
+EquationOfState = IdealGas
+ThermoModel = NASA7
+TLow = 200 K
+TCommon = 1000 K
+THigh = 3500 K
+LowCpCoeffs = 2.34433112 0.00798052075 -1.9478151e-05 2.01572094e-08 -7.37611761e-12 -917.935173 0.683010238
+HighCpCoeffs = 3.3372792 -4.94024731e-05 4.99456778e-07 -1.79566394e-10 2.00255376e-14 -950.158922 -3.20502331
+TransportModel = GasKineticTheory
+MolecularGeometry = linear
+LennardJonesDiameter = 2.92e-10 m
+LennardJonesWellDepthOverBoltzmann = 38 K
+Polarizability = 7.9e-31 m^3
+RotationalRelaxation = 280.0
+ReferenceSource = GRI-Mech 3.0 species thermodynamics and transport data
+SourceURL = https://github.com/Cantera/cantera/blob/v3.1.0/data/gri30.yaml

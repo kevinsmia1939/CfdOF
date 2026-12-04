@@ -29,14 +29,14 @@
 import math
 import os
 import os.path
-import math
+from pathlib import Path
 from FreeCAD import Units, Vector
 from CfdOF import CfdTools
 from CfdOF.TemplateBuilder import TemplateBuilder
 from CfdOF.CfdTools import cfdMessage
 from CfdOF.Mesh import CfdMeshTools
 from CfdOF.Mesh import CfdDynamicMeshRefinement
-from CfdOF.Solve import CfdMppic
+from CfdOF.Solve import CfdMppic, ReactingFlow
 from CfdOF.Solve.CfdSolidMaterial import CfdSolidMaterial
 from CfdOF.Solve.VelocityExpression import (
     compileVelocityExpression, legacySineExpression, VELOCITY_EXPRESSION_SUBTYPES,
@@ -96,7 +96,8 @@ class CfdCaseWriterFoam:
             self._validateMultiRegionMeshRoles()
         self.material_objs = CfdTools.getMaterials(analysis_obj)
         self.solid_material_objs = CfdTools.getSolidMaterials(analysis_obj)
-        if not self.material_objs and not self.solid_material_objs:
+        if (not self.material_objs and not self.solid_material_objs and
+                self.physics_model.Flow != 'Reacting' and not self.getReactingCaseTemplate()):
             raise RuntimeError("No material properties were found in analysis " + analysis_obj.Label)
         self.bc_group = CfdTools.getCfdBoundaryGroupWithRegionInterfaces(analysis_obj)
         self.initial_conditions = CfdTools.getInitialConditions(analysis_obj)
@@ -282,15 +283,44 @@ class CfdCaseWriterFoam:
 
         self.processSystemSettings()
         self.processSolverSettings()
-        self.processFluidProperties()
+        reacting_files = {}
+        reacting_gui = False
+        built_in_reacting = self.physics_model.Flow == 'Reacting'
+        if self.settings['solver']['SolverName'] == 'reactingFoam':
+            reacting_gui = built_in_reacting or self.solver_obj.ReactingGuiFields
+            if built_in_reacting:
+                materials = Path(CfdTools.getModulePath()) / 'Data' / 'CfdFluidMaterialProperties'
+                reacting_files = ReactingFlow.built_in_chemistry(materials)
+            else:
+                reacting_files = self.readReactingCaseTemplate(chemistry_only=reacting_gui)
+            self.settings['initialValues']['PotentialFlow'] = False
+            self.settings['initialValues']['PotentialFlowP'] = False
+        else:
+            self.processFluidProperties()
         self.processBoundaryConditions()
         self.settings['sharedWallHeatFluxPresent'] = (
-            self.settings['solver']['SolverName'] in ('buoyantSimpleFoam', 'buoyantPimpleFoam', 'hisa')
+            self.settings['solver']['SolverName'] in ('buoyantSimpleFoam', 'buoyantPimpleFoam', 'hisa', 'reactingFoam')
             and any(bc.get('BoundaryType') == 'wall' and bc.get('ThermalBoundaryType') == 'fixedGradient'
                     for bc in self.settings['boundaries'].values())
         )
         self.processReferenceFrames()
-        self.processInitialConditions()
+        if not reacting_files or reacting_gui:
+            self.processInitialConditions()
+        if built_in_reacting and self.solver_obj.IgnitionEnabled:
+            reacting_files['constant/fvOptions'] = ReactingFlow.ignition_options(
+                self.solver_obj, self.settings['solver']['EndTime'],
+                _shape_from_mesh_object(self.mesh_obj),
+                self.settings['initialValues']['Temperature'])
+            solver_settings = self.settings['solver']
+            solver_settings['TimeStep'] = min(
+                solver_settings['TimeStep'], self.solver_obj.IgnitionDuration.Value / 20)
+            solver_settings['IgnitionMaxTimeStep'] = solver_settings['TimeStep']
+        if reacting_gui:
+            mixtures = (ReactingFlow.built_in_mixtures(self.bc_group) if built_in_reacting
+                        else self.solver_obj.ReactingMixtures)
+            reacting_files.update(ReactingFlow.species_fields(
+                reacting_files, mixtures, self.bc_group,
+                self.settings['boundaries']))
         self._mean_velocity_force_settings = {
             obj.Name: dict(CfdTools.propsToDict(obj), Label=obj.Label)
             for obj in self.mean_velocity_force_cellzone_objs
@@ -341,6 +371,14 @@ class CfdCaseWriterFoam:
             self.settings['solver']['Parallel'] and bool(self.settings['createPeriodics']))
 
         TemplateBuilder(self.case_folder, self.template_path, self.settings)
+        if reacting_files:
+            output = Path(self.case_folder)
+            for name, contents in reacting_files.items():
+                destination = output / name
+                destination.parent.mkdir(parents=True, exist_ok=True)
+                if destination.suffix == '.gz':
+                    destination.with_suffix('').unlink(missing_ok=True)
+                destination.write_bytes(contents)
         if self.physics_model.Phase == 'MultiRegion':
             self.writeChtRuntimeVariants()
 
@@ -384,12 +422,66 @@ class CfdCaseWriterFoam:
                 if contents:
                     builder.writeToFile(template, contents)
 
+    def getReactingCaseTemplate(self):
+        return getattr(getattr(self, 'solver_obj', None), 'ReactingCaseTemplate', '').strip()
+
+    def readReactingCaseTemplate(self, chemistry_only=False):
+        template = Path(self.getReactingCaseTemplate()).expanduser()
+        if not template.is_absolute():
+            filename = self.analysis_obj.Document.FileName
+            if not filename:
+                raise ValueError("Save the FreeCAD document before using a relative reacting case path.")
+            template = Path(filename).parent / template
+        template = template.resolve()
+        output = Path(self.case_folder or os.path.join(
+            self.working_dir, self.solver_obj.InputCaseName)).resolve()
+        if template == output or output in template.parents:
+            raise ValueError("Choose a reacting case template outside the generated case directory.")
+        files = {}
+        for folder in (('constant',) if chemistry_only else ('0', 'constant')):
+            for path in (template / folder).rglob('*'):
+                relative = path.relative_to(template)
+                if path.is_file() and 'polyMesh' not in relative.parts:
+                    if chemistry_only and relative.as_posix() in (
+                            'constant/turbulenceProperties', 'constant/turbulenceProperties.gz',
+                            'constant/momentumTransport', 'constant/momentumTransport.gz'):
+                        continue
+                    files[relative.as_posix()] = path.read_bytes()
+        required = ('constant/thermophysicalProperties', 'constant/chemistryProperties',
+                    'constant/combustionProperties')
+        if not chemistry_only:
+            for name in ('system/fvSchemes', 'system/fvSolution'):
+                path = template / name
+                if path.is_file():
+                    files[name] = path.read_bytes()
+            required += ('0/U', '0/p', '0/T', 'system/fvSchemes', 'system/fvSolution')
+        missing = [name for name in required if name not in files and name + '.gz' not in files]
+        if missing:
+            raise ValueError("Reacting case template is missing: " + ", ".join(missing))
+        return files
+
     def getSolverName(self):
         """
         Solver name is selected based on selected physics. This should only be extended as additional physics are
         included.
         """
-        if getattr(self.getMppicSettingsObject(), 'MppicEnabled', False):
+        mppic = getattr(self.getMppicSettingsObject(), 'MppicEnabled', False)
+        physics = self.physics_model
+        built_in_reacting = physics.Flow == 'Reacting'
+        if not built_in_reacting and self.solver_obj.ReactingGuiFields and not self.getReactingCaseTemplate():
+            raise ValueError("Select an OpenCFD chemistry folder for reactingFoam.")
+        if built_in_reacting or self.getReactingCaseTemplate():
+            if (physics.Phase != 'Single' or physics.Time != 'Transient' or
+                    physics.Flow not in ('Reacting', 'NonIsothermal')):
+                raise ValueError("reactingFoam requires transient, non-isothermal, single-phase physics.")
+            if (mppic or self.getMppicConflicts() or self.mean_velocity_force_obj
+                    or self.mean_velocity_force_cellzone_objs):
+                raise ValueError("The reactingFoam setup does not support the configured sources, mesh motion or reporting functions.")
+            if (built_in_reacting or self.solver_obj.ReactingGuiFields) and any(
+                    bc.BoundarySubType in ('farField', 'cyclicAMI', 'cyclic') for bc in self.bc_group):
+                raise ValueError("Use a native reactingFoam case template for far-field or cyclic boundaries.")
+            return 'reactingFoam'
+        if mppic:
             physics = self.physics_model
             if (physics.Phase, physics.Flow, physics.Time, physics.Turbulence) != (
                     'Single', 'Isothermal', 'Transient', 'Laminar') or len(self.material_objs) != 1:

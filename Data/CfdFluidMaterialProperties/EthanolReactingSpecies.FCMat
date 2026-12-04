@@ -1,0 +1,19 @@
+; Gas-phase species properties. See the reference in this card.
+
+[FCMat]
+Name = Ethanol
+Type = ReactingSpecies
+Description = Ethanol ideal-gas fuel species for reacting mixtures
+SpeciesName = C2H5OH
+SpeciesRole = Fuel
+ElementalComposition = C:2 H:6 O:1
+MolarMass = 0.046069 kg/mol
+EquationOfState = IdealGas
+ThermoModel = NASA7
+TLow = 200 K
+TCommon = 1000 K
+THigh = 6000 K
+LowCpCoeffs = 4.85868178 -0.0037400674 6.95550267e-05 -8.86541147e-08 3.5168443e-11 -29996.1309 4.80192294
+HighCpCoeffs = 6.5628977 0.0152034264 -5.38922247e-06 8.62150224e-10 -5.12824683e-14 -31525.7984 -9.47557644
+ReferenceSource = NASA gas thermodynamics database as distributed with Cantera
+SourceURL = https://github.com/Cantera/cantera/blob/v3.1.0/data/nasa_gas.yaml

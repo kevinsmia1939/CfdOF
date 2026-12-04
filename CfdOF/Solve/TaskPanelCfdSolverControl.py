@@ -26,6 +26,8 @@
 #                                                                              #
 ################################################################################
 
+import json
+
 import FreeCAD
 from CfdOF import CfdTools
 import os
@@ -33,7 +35,7 @@ import os.path
 import shutil
 import time
 from CfdOF.CfdConsoleProcess import CfdConsoleProcess
-from CfdOF.Solve import CfdSolverFoam
+from CfdOF.Solve import CfdSolverFoam, ReactingFlow
 from CfdOF.CfdTools import setQuantity, getQuantity, indexOrDefault, storeIfChanged
 if FreeCAD.GuiUp:
     import FreeCADGui
@@ -79,6 +81,19 @@ class TaskPanelCfdSolverControl:
         self.form.terminateSolver.setEnabled(False)
 
         self.working_dir = CfdTools.getOutputPath(self.analysis_object)
+        self.form.inputReactingCaseTemplate.setText(self.solver_object.ReactingCaseTemplate)
+        self.form.inputReactingCaseTemplate.editingFinished.connect(self.updateSolverLabel)
+        self.form.browseReactingCaseTemplate.clicked.connect(self.browseReactingCaseTemplate)
+        self.form.inputReactingGuiFields.setChecked(self.solver_object.ReactingGuiFields)
+        self.form.inputReactingGuiFields.toggled.connect(self.updateSolverLabel)
+        self.form.editReactingMixtures.clicked.connect(self.editReactingMixtures)
+        self.form.editIgnition.setVisible(self.physics_object.Flow == 'Reacting')
+        self.form.editIgnition.clicked.connect(self.editIgnition)
+        if self.physics_object.Flow == 'Reacting' or (
+                (self.physics_object.Phase, self.physics_object.Flow, self.physics_object.Time) !=
+                ('Single', 'NonIsothermal', 'Transient') and not self.solver_object.ReactingCaseTemplate):
+            self.form.reactingTemplateRow.hide()
+            self.form.reactingMixturesRow.hide()
 
         self.form.comboBoxStartFrom.setToolTip("Whether to start from 0 or from the latest time step")
         self.form.inputFieldEndTime.setToolTip("The end time for the simulation")
@@ -91,6 +106,7 @@ class TaskPanelCfdSolverControl:
 
         self.load()
         self.updateUI()
+        self.updateSolverLabel()
 
         # Connect Signals and Slots
         self.form.pb_write_inp.clicked.connect(self.write_input_file_handler)
@@ -117,6 +133,7 @@ class TaskPanelCfdSolverControl:
         self.form.inputParallelCores.setValue(self.solver_object.ParallelCores)
 
     def store(self):
+        self.updateSolverLabel()
         storeIfChanged(self.solver_object, 'StartFrom',
             CfdSolverFoam.START_FROM[self.form.comboBoxStartFrom.currentIndex()])
         if self.physics_object.Time == "Steady":
@@ -128,6 +145,136 @@ class TaskPanelCfdSolverControl:
             CfdTools.storeIfChanged(self.solver_object, 'TimeStep', getQuantity(self.form.inputFieldTimeStep))
         CfdTools.storeIfChanged(self.solver_object, 'Parallel', self.form.inputParallel.isChecked())
         CfdTools.storeIfChanged(self.solver_object, 'ParallelCores', self.form.inputParallelCores.value())
+
+    def browseReactingCaseTemplate(self):
+        directory = QtGui.QFileDialog.getExistingDirectory(
+            self.form, "Select an OpenCFD chemistry or native case folder", self.form.inputReactingCaseTemplate.text())
+        if directory:
+            self.form.inputReactingCaseTemplate.setText(directory)
+            self.updateSolverLabel()
+
+    def editIgnition(self):
+        solver = self.solver_object
+        dialog = QtGui.QDialog(self.form)
+        dialog.setWindowTitle("Reacting flow ignition")
+        layout = QtGui.QFormLayout(dialog)
+        enabled = QtGui.QCheckBox("Enable ignition")
+        enabled.setChecked(solver.IgnitionEnabled)
+        layout.addRow(enabled)
+
+        fields = {}
+        for label, value, suffix, minimum in (
+            ("Centre X", solver.IgnitionCentre.x, " mm", -1e9),
+            ("Centre Y", solver.IgnitionCentre.y, " mm", -1e9),
+            ("Centre Z", solver.IgnitionCentre.z, " mm", -1e9),
+            ("Radius", solver.IgnitionRadius.Value, " mm", 0.000001),
+            ("Start time", solver.IgnitionStart.Value, " s", 0),
+            ("Duration", solver.IgnitionDuration.Value, " s", 0.000001),
+            ("Temperature", solver.IgnitionTemperature.Value, " K", 200),
+        ):
+            field = QtGui.QDoubleSpinBox()
+            field.setDecimals(6)
+            field.setRange(minimum, 3500 if label == "Temperature" else 1e9)
+            field.setSuffix(suffix)
+            field.setValue(value)
+            field.setEnabled(enabled.isChecked())
+            enabled.toggled.connect(field.setEnabled)
+            layout.addRow(label, field)
+            fields[label] = field
+
+        buttons = QtGui.QDialogButtonBox(QtGui.QDialogButtonBox.Ok | QtGui.QDialogButtonBox.Cancel)
+        buttons.accepted.connect(dialog.accept)
+        buttons.rejected.connect(dialog.reject)
+        layout.addRow(buttons)
+        if not dialog.exec():
+            return
+
+        document = solver.Document
+        document.openTransaction("Edit ignition")
+        solver.IgnitionEnabled = enabled.isChecked()
+        solver.IgnitionCentre = FreeCAD.Vector(*(fields[f"Centre {axis}"].value() for axis in "XYZ"))
+        for prop, label, unit in (
+            ("IgnitionRadius", "Radius", "mm"),
+            ("IgnitionStart", "Start time", "s"),
+            ("IgnitionDuration", "Duration", "s"),
+            ("IgnitionTemperature", "Temperature", "K"),
+        ):
+            setattr(solver, prop, f"{fields[label].value()} {unit}")
+        document.commitTransaction()
+        document.recompute()
+
+    def editReactingMixtures(self):
+        from CfdOF.Solve.CfdCaseWriterFoam import CfdCaseWriterFoam
+        try:
+            writer = CfdCaseWriterFoam(self.analysis_object)
+            writer.getSolverName()
+            files = writer.readReactingCaseTemplate(chemistry_only=True)
+            species, inert = ReactingFlow.mechanism_species(files)
+            saved = json.loads(self.solver_object.ReactingMixtures or '{}')
+        except (OSError, ValueError, RuntimeError) as err:
+            QtGui.QMessageBox.warning(self.form, "Reacting mixtures", str(err))
+            return
+
+        columns = ReactingFlow.mixture_columns(writer.bc_group)
+        dialog = QtGui.QDialog(self.form)
+        dialog.setWindowTitle("Reacting mixtures")
+        layout = QtGui.QVBoxLayout(dialog)
+        instructions = QtGui.QLabel(
+            f"Enter mass fractions from 0 to 1. Each column must sum to 1. Inert species: {inert}.")
+        instructions.setWordWrap(True)
+        layout.addWidget(instructions)
+        table = QtGui.QTableWidget(len(species), len(columns), dialog)
+        table.setVerticalHeaderLabels(species)
+        table.setHorizontalHeaderLabels([label for _, label in columns])
+        for column, (key, _) in enumerate(columns):
+            values = ReactingFlow.mixture_values(saved, species, inert, key)
+            for row, name in enumerate(species):
+                table.setItem(row, column, QtGui.QTableWidgetItem(str(values[name])))
+        table.resizeColumnsToContents()
+        layout.addWidget(table)
+        buttons = QtGui.QDialogButtonBox(QtGui.QDialogButtonBox.Ok | QtGui.QDialogButtonBox.Cancel)
+        buttons.rejected.connect(dialog.reject)
+        layout.addWidget(buttons)
+
+        def save():
+            values = {
+                key: {name: table.item(row, column).text() for row, name in enumerate(species)}
+                for column, (key, _) in enumerate(columns)
+            }
+            try:
+                mixtures = ReactingFlow.validate_mixtures(values, species, columns)
+            except ValueError as err:
+                QtGui.QMessageBox.warning(dialog, "Reacting mixtures", str(err))
+                return
+            encoded = json.dumps(mixtures, sort_keys=True)
+            FreeCADGui.doCommand(
+                f"App.ActiveDocument.{self.solver_object.Name}.ReactingMixtures = {encoded!r}")
+            dialog.accept()
+
+        buttons.accepted.connect(save)
+        dialog.resize(640, 420)
+        dialog.exec()
+
+    def updateSolverLabel(self):
+        from CfdOF.Solve.CfdCaseWriterFoam import CfdCaseWriterFoam
+        path = self.form.inputReactingCaseTemplate.text().strip()
+        if path != self.solver_object.ReactingCaseTemplate:
+            FreeCADGui.doCommand(
+                f"App.ActiveDocument.{self.solver_object.Name}.ReactingCaseTemplate = {path!r}")
+        gui_fields = self.form.inputReactingGuiFields.isChecked()
+        if gui_fields != self.solver_object.ReactingGuiFields:
+            FreeCADGui.doCommand(
+                f"App.ActiveDocument.{self.solver_object.Name}.ReactingGuiFields = {gui_fields!r}")
+        self.form.editReactingMixtures.setEnabled(gui_fields and bool(path))
+        try:
+            name = CfdCaseWriterFoam(self.analysis_object).getSolverName()
+        except (ValueError, RuntimeError) as err:
+            self.form.labelOpenFoamSolver.setText("OpenFOAM solver unavailable")
+            self.form.labelOpenFoamSolver.setToolTip(str(err))
+        else:
+            self.form.labelOpenFoamSolver.setText(f"OpenFOAM solver: {name}")
+            self.form.labelOpenFoamSolver.setToolTip("Logical solver selected by CfdOF. "
+                                                   "Foundation may launch an equivalent solver module.")
 
     def updateUI(self):
         solverDirectory = os.path.join(self.working_dir, self.solver_object.InputCaseName)

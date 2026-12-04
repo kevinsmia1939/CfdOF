@@ -15,6 +15,63 @@
   </property>
   <layout class="QVBoxLayout" name="verticalLayout">
    <item>
+    <widget class="QLabel" name="labelOpenFoamSolver">
+     <property name="text">
+      <string>OpenFOAM solver</string>
+     </property>
+    </widget>
+   </item>
+   <item>
+    <widget class="QWidget" name="reactingTemplateRow">
+     <layout class="QHBoxLayout" name="reactingTemplateLayout">
+      <item>
+       <widget class="QLineEdit" name="inputReactingCaseTemplate">
+        <property name="placeholderText">
+         <string>Reacting chemistry or native case folder (optional)</string>
+        </property>
+        <property name="toolTip">
+         <string>Select the root folder containing the OpenCFD chemistry dictionaries under constant/.</string>
+        </property>
+       </widget>
+      </item>
+      <item>
+       <widget class="QPushButton" name="browseReactingCaseTemplate">
+        <property name="text">
+         <string>Browse…</string>
+        </property>
+       </widget>
+      </item>
+     </layout>
+    </widget>
+   </item>
+   <item>
+    <widget class="QWidget" name="reactingMixturesRow">
+     <layout class="QHBoxLayout" name="reactingMixturesLayout">
+      <item>
+       <widget class="QCheckBox" name="inputReactingGuiFields">
+        <property name="text">
+         <string>Generate reacting fields in CfdOF</string>
+        </property>
+       </widget>
+      </item>
+      <item>
+       <widget class="QPushButton" name="editReactingMixtures">
+        <property name="text">
+         <string>Reacting mixtures…</string>
+        </property>
+       </widget>
+      </item>
+     </layout>
+    </widget>
+   </item>
+   <item>
+    <widget class="QPushButton" name="editIgnition">
+     <property name="text">
+      <string>Ignition…</string>
+     </property>
+    </widget>
+   </item>
+   <item>
     <layout class="QGridLayout" name="settings">
      <property name="leftMargin">
       <number>8</number>

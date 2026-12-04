@@ -1,0 +1,24 @@
+; Gas-phase species properties. See the reference in this card.
+
+[FCMat]
+Name = Acetylene
+Type = ReactingSpecies
+Description = Acetylene ideal-gas fuel species for reacting mixtures
+SpeciesName = C2H2
+SpeciesRole = Fuel
+ElementalComposition = C:2 H:2
+MolarMass = 0.026038 kg/mol
+EquationOfState = IdealGas
+ThermoModel = NASA7
+TLow = 200 K
+TCommon = 1000 K
+THigh = 3500 K
+LowCpCoeffs = 0.808681094 0.0233615629 -3.55171815e-05 2.80152437e-08 -8.50072974e-12 26428.9807 13.9397051
+HighCpCoeffs = 4.14756964 0.00596166664 -2.37294852e-06 4.67412171e-10 -3.61235213e-14 25935.9992 -1.23028121
+TransportModel = GasKineticTheory
+MolecularGeometry = linear
+LennardJonesDiameter = 4.1e-10 m
+LennardJonesWellDepthOverBoltzmann = 209 K
+RotationalRelaxation = 2.5
+ReferenceSource = GRI-Mech 3.0 species thermodynamics and transport data
+SourceURL = https://github.com/Cantera/cantera/blob/v3.1.0/data/gri30.yaml

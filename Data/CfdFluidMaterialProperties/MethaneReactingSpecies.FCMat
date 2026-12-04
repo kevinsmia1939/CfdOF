@@ -1,0 +1,25 @@
+; Gas-phase species properties from GRI-Mech 3.0.
+
+[FCMat]
+Name = Methane
+Type = ReactingSpecies
+Description = Methane ideal-gas species for reacting mixtures
+SpeciesName = CH4
+SpeciesRole = Fuel
+ElementalComposition = C:1 H:4
+MolarMass = 0.016043 kg/mol
+EquationOfState = IdealGas
+ThermoModel = NASA7
+TLow = 200 K
+TCommon = 1000 K
+THigh = 3500 K
+LowCpCoeffs = 5.14987613 -0.0136709788 4.91800599e-05 -4.84743026e-08 1.66693956e-11 -10246.6476 -4.64130376
+HighCpCoeffs = 0.074851495 0.0133909467 -5.73285809e-06 1.22292535e-09 -1.0181523e-13 -9468.34459 18.437318
+TransportModel = GasKineticTheory
+MolecularGeometry = nonlinear
+LennardJonesDiameter = 3.746e-10 m
+LennardJonesWellDepthOverBoltzmann = 141.4 K
+Polarizability = 2.6e-30 m^3
+RotationalRelaxation = 13.0
+ReferenceSource = GRI-Mech 3.0 species thermodynamics and transport data
+SourceURL = https://github.com/Cantera/cantera/blob/v3.1.0/data/gri30.yaml

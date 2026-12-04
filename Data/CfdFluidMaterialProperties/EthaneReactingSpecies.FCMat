@@ -1,0 +1,24 @@
+; Gas-phase species properties. See the reference in this card.
+
+[FCMat]
+Name = Ethane
+Type = ReactingSpecies
+Description = Ethane ideal-gas fuel species for reacting mixtures
+SpeciesName = C2H6
+SpeciesRole = Fuel
+ElementalComposition = C:2 H:6
+MolarMass = 0.03007 kg/mol
+EquationOfState = IdealGas
+ThermoModel = NASA7
+TLow = 200 K
+TCommon = 1000 K
+THigh = 3500 K
+LowCpCoeffs = 4.29142492 -0.0055015427 5.99438288e-05 -7.08466285e-08 2.68685771e-11 -11522.2055 2.66682316
+HighCpCoeffs = 1.0718815 0.0216852677 -1.00256067e-05 2.21412001e-09 -1.9000289e-13 -11426.3932 15.1156107
+TransportModel = GasKineticTheory
+MolecularGeometry = nonlinear
+LennardJonesDiameter = 4.302e-10 m
+LennardJonesWellDepthOverBoltzmann = 252.3 K
+RotationalRelaxation = 1.5
+ReferenceSource = GRI-Mech 3.0 species thermodynamics and transport data
+SourceURL = https://github.com/Cantera/cantera/blob/v3.1.0/data/gri30.yaml

@@ -1,4 +1,42 @@
 %{%(solver/SolverName%)
+%:reactingFoam
+%[_header%]
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      fvSolution;
+}
+
+solvers
+{
+    rho { solver diagonal; }
+    rhoFinal { $rho; }
+    p
+    {
+        solver PCG;
+        preconditioner DIC;
+        tolerance %(solver/ConvergenceTol%);
+        relTol 0;
+    }
+    pFinal { $p; }
+    "(U|h|e|Yi|k|epsilon|omega|nuTilda|gammaInt|ReThetat)(Final)?"
+    {
+        solver smoothSolver;
+        smoother symGaussSeidel;
+        tolerance %(solver/ConvergenceTol%);
+        relTol 0;
+    }
+}
+PIMPLE
+{
+    nOuterCorrectors 1;
+    nCorrectors 2;
+    nNonOrthogonalCorrectors 1;
+}
+%:default
+%{%(solver/SolverName%)
 %:chtMultiRegionSimpleFoam chtMultiRegionFoam
 %[_header%]
 FoamFile
@@ -483,4 +521,6 @@ cache
 }
 
 // ************************************************************************* //
+%}
+
 %}

@@ -1,0 +1,25 @@
+; Gas-phase species properties. See the reference in this card.
+
+[FCMat]
+Name = Carbon monoxide
+Type = ReactingSpecies
+Description = Carbon monoxide ideal-gas fuel species for reacting mixtures
+SpeciesName = CO
+SpeciesRole = Fuel
+ElementalComposition = C:1 O:1
+MolarMass = 0.02801 kg/mol
+EquationOfState = IdealGas
+ThermoModel = NASA7
+TLow = 200 K
+TCommon = 1000 K
+THigh = 3500 K
+LowCpCoeffs = 3.57953347 -0.00061035368 1.01681433e-06 9.07005884e-10 -9.04424499e-13 -14344.086 3.50840928
+HighCpCoeffs = 2.71518561 0.00206252743 -9.98825771e-07 2.30053008e-10 -2.03647716e-14 -14151.8724 7.81868772
+TransportModel = GasKineticTheory
+MolecularGeometry = linear
+LennardJonesDiameter = 3.65e-10 m
+LennardJonesWellDepthOverBoltzmann = 98.1 K
+Polarizability = 1.95e-30 m^3
+RotationalRelaxation = 1.8
+ReferenceSource = GRI-Mech 3.0 species thermodynamics and transport data
+SourceURL = https://github.com/Cantera/cantera/blob/v3.1.0/data/gri30.yaml

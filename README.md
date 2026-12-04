@@ -4,6 +4,61 @@ Play ground work bench of CfdOF.
 
 ## Experimental features
 
+### OpenFOAM solver selection and reacting flow
+
+To create an OpenCFD `reactingFoam` case from scratch:
+
+1. Under **Physics → Flow**, enable **Reacting flow (reactingFoam)**. This
+   selects single-phase transient flow.
+2. Create the mesh and add inlet boundaries. Select **Fluid property** separately
+   for each inlet or opening. The built-in choices are air, methane, oxygen,
+   and nitrogen. The domain initially contains air, which is also the
+   backflow composition at outlets.
+3. Set velocity, absolute pressure, and temperature in the usual boundary
+   and initial-condition panels. In **Solver Job Control**, set the time
+   and parallel options, then click **Write** and **Run**.
+
+CfdOF writes the chemistry and species fields along with the flow fields.
+The built-in mechanism is single-step methane oxidation with ideal-gas
+thermochemistry and a shared Sutherland viscosity fit. It is intended for
+basic methane combustion setups. Temperature and mixing determine whether
+the reaction progresses. Use a mechanism suited to your fuel for other
+chemistries.
+
+For a timed spark, open **Solver Job Control → Ignition…**. Enter the centre
+in FreeCAD model coordinates, the radius, start time, duration, and temperature.
+OpenFOAM ramps the temperature of cells whose centres lie in the sphere
+from the initial temperature to the target, then holds it for the second half
+of the specified duration. Choose a radius that covers several mesh cells.
+See the [methane–air ignition example](Demos/MethaneIgnition).
+
+#### Importing custom chemistry or a native case
+
+1. Select **Single Phase**, **Non-Isothermal**, and **Transient** in Physics.
+   Create the mesh and define the fluid boundaries. Use the regular boundary
+   and initial-condition panels for velocity, absolute pressure, and temperature.
+2. In **Solver Job Control**, browse to a folder containing a prepared OpenCFD
+   chemistry package under `constant/`. Enable **Generate reacting fields in CfdOF**.
+   The package supplies `thermophysicalProperties`, `chemistryProperties`,
+   `combustionProperties`, and the mechanism and species thermochemistry they
+   reference. Use an explicit `foamChemistryFile` entry, a `species (...);`
+   list in the reactions file, and an `inertSpecie` in `thermophysicalProperties`.
+   Keep the package outside the generated case directory.
+3. Open **Reacting mixtures…**. Enter the initial species mass fractions and
+   the composition of each inlet. The outlet and opening columns set the
+   composition of any reverse flow. Each column must sum to 1.
+4. Set the time and parallel options, then click **Write** and **Run**.
+   CfdOF generates the initial and boundary fields and the numerical dictionaries.
+   Chemistry and combustion model selection come from the supplied package.
+   The material cards contain species property data. A mechanism must also
+   supply the reaction kinetics.
+
+For a prepared native case with its own fields or numerical settings, leave
+**Generate reacting fields in CfdOF** unchecked. CfdOF imports `0/`,
+`constant/`, `system/fvSchemes`, and `system/fvSolution` and uses the mesh
+and patch names from the analysis. Use this mode for far-field or cyclic
+boundaries and advanced setups such as custom ignition sources.
+
 ### Conjugate heat transfer
 
 - Set up steady or transient conjugate heat transfer (CHT) with separate fluid and solid regions, solid material properties and region-coupled interfaces.

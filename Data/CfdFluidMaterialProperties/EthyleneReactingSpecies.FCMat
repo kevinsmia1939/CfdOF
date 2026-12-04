@@ -1,0 +1,24 @@
+; Gas-phase species properties. See the reference in this card.
+
+[FCMat]
+Name = Ethylene
+Type = ReactingSpecies
+Description = Ethylene ideal-gas fuel species for reacting mixtures
+SpeciesName = C2H4
+SpeciesRole = Fuel
+ElementalComposition = C:2 H:4
+MolarMass = 0.028054 kg/mol
+EquationOfState = IdealGas
+ThermoModel = NASA7
+TLow = 200 K
+TCommon = 1000 K
+THigh = 3500 K
+LowCpCoeffs = 3.95920148 -0.00757052247 5.70990292e-05 -6.91588753e-08 2.69884373e-11 5089.77593 4.09733096
+HighCpCoeffs = 2.03611116 0.0146454151 -6.71077915e-06 1.47222923e-09 -1.25706061e-13 4939.88614 10.3053693
+TransportModel = GasKineticTheory
+MolecularGeometry = nonlinear
+LennardJonesDiameter = 3.971e-10 m
+LennardJonesWellDepthOverBoltzmann = 280.8 K
+RotationalRelaxation = 1.5
+ReferenceSource = GRI-Mech 3.0 species thermodynamics and transport data
+SourceURL = https://github.com/Cantera/cantera/blob/v3.1.0/data/gri30.yaml

@@ -63,6 +63,13 @@ fi
 
 %}
 %{%(solver/SolverName%)
+%:reactingFoam
+if ! command -v reactingFoam >/dev/null 2>&1
+then
+    echo "reactingFoam is required. Select an OpenCFD installation that provides it." >&2
+    exit 1
+fi
+
 %:chtMultiRegionSimpleFoam chtMultiRegionFoam
 # Select CHT dictionaries from the active OpenFOAM environment.
 CHT_FOUNDATION=false

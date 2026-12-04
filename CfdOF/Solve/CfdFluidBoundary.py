@@ -377,6 +377,10 @@ class CfdFluidBoundary:
                 obj.removeProperty("LinkedObjects")
 
         addObjectProperty(
+            obj, "ReactingFeed", "air", "App::PropertyString", "Reacting flow",
+            QT_TRANSLATE_NOOP("App::Property", "Gas supplied by this boundary in reacting flow"),
+        )
+        addObjectProperty(
             obj,
             "DefaultBoundary",
             False,

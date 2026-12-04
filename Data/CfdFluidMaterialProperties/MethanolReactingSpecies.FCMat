@@ -1,0 +1,24 @@
+; Gas-phase species properties. See the reference in this card.
+
+[FCMat]
+Name = Methanol
+Type = ReactingSpecies
+Description = Methanol ideal-gas fuel species for reacting mixtures
+SpeciesName = CH3OH
+SpeciesRole = Fuel
+ElementalComposition = C:1 H:4 O:1
+MolarMass = 0.032042 kg/mol
+EquationOfState = IdealGas
+ThermoModel = NASA7
+TLow = 200 K
+TCommon = 1000 K
+THigh = 3500 K
+LowCpCoeffs = 5.71539582 -0.0152309129 6.52441155e-05 -7.10806889e-08 2.61352698e-11 -25642.7656 -1.50409823
+HighCpCoeffs = 1.78970791 0.0140938292 -6.36500835e-06 1.38171085e-09 -1.1706022e-13 -25374.8747 14.5023623
+TransportModel = GasKineticTheory
+MolecularGeometry = nonlinear
+LennardJonesDiameter = 3.626e-10 m
+LennardJonesWellDepthOverBoltzmann = 481.8 K
+RotationalRelaxation = 1.0
+ReferenceSource = GRI-Mech 3.0 species thermodynamics and transport data
+SourceURL = https://github.com/Cantera/cantera/blob/v3.1.0/data/gri30.yaml
