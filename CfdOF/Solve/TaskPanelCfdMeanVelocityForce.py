@@ -13,8 +13,8 @@ from CfdOF.Solve.VelocityExpression import compileVelocityExpression, legacySine
 
 if FreeCAD.GuiUp:
     import FreeCADGui
-    from PySide import QtGui
-    from CfdOF.PreviewShapes import directionVectorToAxisAngle, getPrevPointSize, initPrevArrow
+    from PySide import QtCore, QtGui
+    from CfdOF.PreviewShapes import directionVectorToAxisAngle, initPrevArrow, scalePreviewArrow
     from pivy import coin
 
 SELECTION_MODE_LABELS = ["all", "cellZone"]
@@ -24,11 +24,6 @@ class TaskPanelCfdMeanVelocityForce:
     """
     Task panel for adding/editing mean velocity force fvOption objects
     """
-    if FreeCAD.GuiUp:
-        prev_arrow_node = coin.SoSeparator()
-        prev_arrow_move_node = coin.SoTransform()
-        prev_arrow_move_node.scaleFactor.setValue([5, 5, 5]) # the default size for the arrow
-        prev_arrow_move_node.translation.setValue(0, 0, 0) # the defualt position for the arrow
     def __init__(self, obj):
         self.obj = obj
         self.analysis_obj = CfdTools.getParentAnalysisObject(obj)
@@ -47,12 +42,21 @@ class TaskPanelCfdMeanVelocityForce:
         self.form.comboVelocityProfile.currentIndexChanged.connect(self.updateUI)
         if FreeCAD.GuiUp:
             self.mesh_obj = getMeshObject(self.analysis_obj)
+            self.arrow_view = FreeCADGui.getDocument(obj.Document).activeView()
+            self.arrow_scene = self.arrow_view.getSceneGraph()
+            self.prev_arrow_node = coin.SoSeparator()
+            self.prev_arrow_move_node = coin.SoTransform()
+            self.arrow_scale_timer = QtCore.QTimer(self.form)
+            self.arrow_scale_timer.setInterval(33)
+            self.arrow_scale_timer.timeout.connect(self.updateArrowScale)
             self.form.inputDirectionX.valueChanged.connect(self.updateArrowDirection)
             self.form.inputDirectionY.valueChanged.connect(self.updateArrowDirection)
             self.form.inputDirectionZ.valueChanged.connect(self.updateArrowDirection)
 
         self.load()
         self.updateUI()
+        if FreeCAD.GuiUp:
+            self.arrow_scale_timer.start()
 
     def load(self):
         mode = getattr(self.obj, 'SelectionMode', 'all')
@@ -68,7 +72,7 @@ class TaskPanelCfdMeanVelocityForce:
         if FreeCAD.GuiUp:
             self.updateArrowDirection()
             self.updateArrowData()
-            initPrevArrow(self.prev_arrow_node, self.prev_arrow_move_node, 0,1,0)
+            initPrevArrow(self.arrow_scene, self.prev_arrow_node, self.prev_arrow_move_node, 0, 1, 0)
 
         setQuantity(self.form.inputUbarX, Units.Quantity("{} mm/s".format(float(self.obj.Ubar.x) * 1000.0)))
         setQuantity(self.form.inputUbarY, Units.Quantity("{} mm/s".format(float(self.obj.Ubar.y) * 1000.0)))
@@ -97,17 +101,16 @@ class TaskPanelCfdMeanVelocityForce:
     def updateArrowData(self):
         mode = SELECTION_MODE_LABELS[self.form.comboSelectionMode.currentIndex()]
         if mode == 'cellZone' and self.obj.ShapeRefs:
-            combined_shapes = makeShapeFromReferences(self.obj.ShapeRefs)
-            size = getPrevPointSize(combined_shapes) * 5
-            self.prev_arrow_move_node.scaleFactor.setValue([size, size, size])
-            self.prev_arrow_move_node.translation.setValue(combined_shapes.CenterOfGravity)
-        elif mode == 'all' and self.mesh_obj: # if modes is all and mesh_obj is not none
-            size = getPrevPointSize(self.mesh_obj.Part.Shape) * 5
-            self.prev_arrow_move_node.scaleFactor.setValue([size, size, size])
-            self.prev_arrow_move_node.translation.setValue(self.mesh_obj.Part.Shape.CenterOfGravity)
-        else: # return to the defualt when could not fine niether mesh_obj nor ShapeRefs in the seclected shapes
-            self.prev_arrow_move_node.scaleFactor.setValue([5, 5, 5])
-            self.prev_arrow_move_node.translation.setValue(0, 0, 0)
+            centre = makeShapeFromReferences(self.obj.ShapeRefs).CenterOfGravity
+        elif mode == 'all' and self.mesh_obj and self.mesh_obj.Part:
+            centre = self.mesh_obj.Part.Shape.CenterOfGravity
+        else:
+            centre = FreeCAD.Vector()
+        self.prev_arrow_move_node.translation.setValue(centre)
+        self.updateArrowScale()
+
+    def updateArrowScale(self):
+        scalePreviewArrow(self.arrow_view, self.prev_arrow_move_node)
 
     def updateArrowDirection(self):
         axis, angle = directionVectorToAxisAngle(FreeCAD.Vector(0, 1, 0), FreeCAD.Vector(
@@ -178,4 +181,5 @@ class TaskPanelCfdMeanVelocityForce:
     def closing(self):
         FreeCADGui.Selection.removeObserver(self.faceSelector)
         if FreeCAD.GuiUp:
-            FreeCADGui.ActiveDocument.ActiveView.getSceneGraph().removeChild(self.prev_arrow_node)
+            self.arrow_scale_timer.stop()
+            self.arrow_scene.removeChild(self.prev_arrow_node)

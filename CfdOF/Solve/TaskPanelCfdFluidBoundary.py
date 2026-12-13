@@ -33,6 +33,8 @@ from FreeCAD import Units
 if FreeCAD.GuiUp:
     import FreeCADGui
     from PySide import QtGui, QtCore
+    from CfdOF.PreviewShapes import DirectionPreview, inputVector
+
 from CfdOF import CfdTools
 from CfdOF.CfdTools import getQuantity, setQuantity, indexOrDefault, storeIfChanged
 from CfdOF import CfdFaceSelectWidget
@@ -257,6 +259,87 @@ class TaskPanelCfdFluidBoundary:
             self.form.checkBoxDefaultBoundary.setVisible(False)
 
         self.updateUI()
+        self.arrow_refs = None
+        self.preview = DirectionPreview(self, self.previewVectors)
+
+    def previewVectors(self):
+        subtype = self.obj.BoundarySubType
+        if self.form.checkBoxDefaultBoundary.isChecked():
+            return
+        if subtype not in VELOCITY_EXPRESSION_SUBTYPES and subtype not in (
+                'volumetricFlowRateInlet', 'massFlowRateInlet', 'farField',
+                'translatingWall', 'rotatingWall', 'cyclicAMI'):
+            return
+
+        refs = list(self.obj.ShapeRefs)
+        if refs != self.arrow_refs:
+            self.arrow_refs = refs
+            self.arrow_face = None
+            try:
+                for obj, names in refs:
+                    for name in names:
+                        face = obj.Shape.getElement(name)
+                        if face.ShapeType == 'Face':
+                            self.arrow_face = face
+                            self.arrow_anchor = face.CenterOfGravity
+                            break
+                    if self.arrow_face is not None:
+                        break
+            except (AttributeError, RuntimeError, ValueError):
+                pass
+
+        if self.arrow_face is None:
+            return
+        form = self.form
+        if subtype == 'cyclicAMI':
+            if form.radioButtonMasterPeriodic.isChecked():
+                return
+            if form.rb_rotational_periodic.isChecked():
+                yield 'blue', inputVector(form, 'input_cor'), inputVector(form, 'input_axis')
+            else:
+                yield 'blue', self.arrow_anchor, inputVector(form, 'input_sep')
+        elif subtype == 'rotatingWall':
+            axis = inputVector(form, 'inputRotationAxis', 'XYZ')
+            yield 'blue', inputVector(form, 'inputRotationOrigin', 'XYZ'), axis * float(
+                form.inputAngularVelocity.property('quantity'))
+        else:
+            direction = self.flowArrowDirection(subtype)
+            if subtype == 'translatingWall' and direction is not None and CfdTools.isPlanar(self.arrow_face):
+                normal = self.arrow_face.normalAt(0.5, 0.5)
+                direction = direction - normal * normal.dot(direction)
+            yield 'green', self.arrow_anchor, direction
+
+    def flowArrowDirection(self, subtype):
+        def quantity(field):
+            return float(getattr(self.form, field).property("quantity"))
+
+        if subtype in ('volumetricFlowRateInlet', 'massFlowRateInlet'):
+            field = 'inputVolFlowRate' if subtype == 'volumetricFlowRateInlet' else 'inputMassFlowRate'
+            u0, u1, v0, v1 = self.arrow_face.ParameterRange
+            normal = self.arrow_face.normalAt((u0 + u1) / 2, (v0 + v1) / 2)
+            return normal * -quantity(field)
+
+        if self.form.radioButtonCart.isChecked():
+            return FreeCAD.Vector(*(quantity('inputCart' + axis) for axis in 'XYZ'))
+
+        face = self.arrow_face
+        reference = self.form.lineDirection.text().strip()
+        if reference:
+            name, _, subelement = reference.partition(':')
+            obj = self.obj.Document.getObject(name) if subelement else None
+            if obj is None or not hasattr(obj, 'Shape'):
+                return None
+            try:
+                face = obj.Shape.getElement(subelement)
+            except (RuntimeError, ValueError):
+                return None
+        if face.ShapeType != 'Face' or not CfdTools.isPlanar(face):
+            return None
+        magnitude = (1 if subtype in VELOCITY_EXPRESSION_SUBTYPES and self.form.inputVelocityExpression.text().strip()
+                     else quantity('inputVelocityMag'))
+        if self.form.checkReverse.isChecked():
+            magnitude = -magnitude
+        return face.normalAt(0.5, 0.5) * magnitude
 
     def updateUI(self):
         # Boundary type and subtype
@@ -635,3 +718,4 @@ class TaskPanelCfdFluidBoundary:
         # We call this from unsetEdit to ensure cleanup
         FreeCADGui.Selection.removeObserver(self)
         self.faceSelector.closing()
+        self.preview.close()

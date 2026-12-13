@@ -79,14 +79,14 @@ def initPrevPoint(node, move_node, rad, r, g, b, x=0, y=0, z=0):
     node.addChild(sphere)
     FreeCADGui.ActiveDocument.ActiveView.getSceneGraph().addChild(node)
 
-def initPrevArrow(node, transform_node, r,g,b):
+def initPrevArrow(scene, node, transform_node, r, g, b):
     """ create an arrow with the input node and transform_node. can change the size, direction and position by changing the transform_node"""
     col = coin.SoBaseColor()
     col.rgb = (r, g, b)
 
     tail = coin.SoCylinder()
     tail.radius = 1/2
-    tail.hieght = 2
+    tail.height = 2
     move_tail = coin.SoTransform()
     move_tail.translation.setValue(0, 1, 0)
     move_tail.rotation.setValue(coin.SbVec3f(0, 0, 1), 0)
@@ -109,4 +109,96 @@ def initPrevArrow(node, transform_node, r,g,b):
     node.addChild(transform_node)
     node.addChild(node_tail)
     node.addChild(node_head)
-    FreeCADGui.ActiveDocument.ActiveView.getSceneGraph().addChild(node)
+    scene.addChild(node)
+
+
+def scalePreviewArrow(view, transform):
+    # The arrow geometry is four units long. Scale it to 72 viewport pixels
+    # at its anchor, retaining its world-space orientation and foreshortening.
+    width, height = view.getSize()
+    camera = view.getCameraNode()
+    if not camera or width <= 0 or height <= 0:
+        return
+
+    volume = camera.getViewVolume()
+    visible_height = volume.getHeight()
+    if isinstance(camera, coin.SoPerspectiveCamera):
+        anchor = transform.translation.getValue()
+        depth = (anchor - volume.getProjectionPoint()).dot(volume.getProjectionDirection())
+        visible_height *= max(depth, volume.getNearDist()) / volume.getNearDist()
+
+    # Coin expands the vertical frustum in a portrait viewport.
+    scale = visible_height * 18 / min(width, height)
+    previous = transform.scaleFactor.getValue()[0]
+    if scale > 0 and not math.isclose(scale, previous, rel_tol=1e-5):
+        transform.scaleFactor.setValue(scale, scale, scale)
+
+
+def inputVector(form, prefix, axes='xyz'):
+    return FreeCAD.Vector(*(float(getattr(form, prefix + axis).property('quantity')) for axis in axes))
+
+
+class DirectionPreview:
+    """Display the active (colour, anchor, direction) vectors of a task panel."""
+    colours = {'green': (0, 1, 0), 'orange': (1, .55, 0), 'blue': (.1, .65, 1)}
+
+    def __init__(self, panel, vectors):
+        from PySide import QtCore
+        self.view = FreeCADGui.getDocument(panel.obj.Document).activeView()
+        self.scene = self.view.getSceneGraph()
+        self.root = coin.SoAnnotation()
+        style = coin.SoPickStyle()
+        style.style = coin.SoPickStyle.UNPICKABLE
+        self.root.addChild(style)
+        self.scene.addChild(self.root)
+        self.arrows = {}
+        self.vectors = vectors
+        self.timer = QtCore.QTimer(panel.form)
+        self.timer.timeout.connect(self.update)
+        self.timer.start(33)
+
+    def update(self):
+        visible = set()
+        try:
+            for colour, anchor, direction in self.vectors():
+                if direction is None or not all(math.isfinite(x) for v in (anchor, direction) for x in v):
+                    continue
+                if direction.Length < 1e-14:
+                    continue
+                if colour not in self.arrows:
+                    switch = coin.SoSwitch()
+                    transform = coin.SoTransform()
+                    initPrevArrow(switch, coin.SoSeparator(), transform, *self.colours[colour])
+                    self.root.addChild(switch)
+                    self.arrows[colour] = switch, transform, None
+                switch, transform, previous = self.arrows[colour]
+                state = tuple(anchor), tuple(direction)
+                if state != previous:
+                    transform.translation.setValue(anchor)
+                    transform.rotation.setValue(*directionVectorToAxisAngle(
+                        FreeCAD.Vector(0, 1, 0), FreeCAD.Vector(direction)))
+                    self.arrows[colour] = switch, transform, state
+                scalePreviewArrow(self.view, transform)
+                visible.add(colour)
+        except (ValueError, TypeError):
+            # A component can be temporarily empty while typing.
+            pass
+        for colour, (switch, _, _) in self.arrows.items():
+            child = 0 if colour in visible else coin.SO_SWITCH_NONE
+            if switch.whichChild.getValue() != child:
+                switch.whichChild = child
+
+    def close(self):
+        self.timer.stop()
+        self.scene.removeChild(self.root)
+        self.vectors = None
+
+
+def previewCentre(obj):
+    from CfdOF import CfdTools
+    meshes = CfdTools.getMeshObjects(CfdTools.getParentAnalysisObject(obj))
+    for mesh in meshes:
+        part = getattr(mesh, 'Part', None)
+        if part and hasattr(part, 'Shape') and not part.Shape.isNull():
+            return part.Shape.CenterOfGravity
+    return FreeCAD.Vector()

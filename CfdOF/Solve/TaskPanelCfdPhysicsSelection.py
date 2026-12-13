@@ -32,6 +32,7 @@ import FreeCAD
 from FreeCAD import Units
 if FreeCAD.GuiUp:
     import FreeCADGui
+    from CfdOF.PreviewShapes import DirectionPreview, inputVector, previewCentre
 from CfdOF import CfdTools
 from CfdOF.CfdTools import getQuantity, setQuantity, storeIfChanged
 
@@ -69,6 +70,16 @@ class TaskPanelCfdPhysicsSelection:
 
         self.form.checkBoxReacting.toggled.connect(self.updateUI)
         self.load()
+        self.centre = previewCentre(obj)
+        self.preview = DirectionPreview(self, self.previewVectors)
+
+    def previewVectors(self):
+        if self.form.gravityFrame.isEnabled():
+            yield 'orange', self.centre, inputVector(self.form, 'g')
+        if self.form.srfFrame.isEnabled():
+            axis = inputVector(self.form, 'inputSRFAxis')
+            yield 'blue', inputVector(self.form, 'inputSRFCoR'), axis * float(
+                self.form.inputSRFRPM.property('quantity'))
 
     def load(self):
 
@@ -289,5 +300,4 @@ class TaskPanelCfdPhysicsSelection:
         doc.resetEdit()
 
     def closing(self):
-        # We call this from unsetEdit to allow cleanup
-        return
+        self.preview.close()

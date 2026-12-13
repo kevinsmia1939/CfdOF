@@ -31,6 +31,7 @@ import numpy
 import FreeCAD
 if FreeCAD.GuiUp:
     import FreeCADGui
+    from CfdOF.PreviewShapes import DirectionPreview, inputVector
     from PySide import QtGui
 from CfdOF import CfdTools
 from CfdOF.CfdTools import getQuantity, setQuantity, indexOrDefault, storeIfChanged
@@ -120,6 +121,28 @@ class TaskPanelCfdZone:
         # Face list selection panel - modifies obj.ShapeRefs passed to it
         self.faceSelector = CfdFaceSelectWidget.CfdFaceSelectWidget(self.form.faceSelectWidget,
                                                                     self.obj, False, False, True)
+        self.previewRefs = None
+        self.preview = DirectionPreview(self, self.previewVectors)
+
+    def previewVectors(self):
+        refs = list(self.obj.ShapeRefs)
+        if not refs:
+            return
+        if self.previewRefs != refs:
+            shape = CfdTools.makeShapeFromReferences(refs, raise_error=False)
+            self.centre = shape.CenterOfGravity if shape is not None else None
+            self.previewRefs = refs
+        if self.centre is None:
+            return
+        if self.obj.Name.startswith('InitialisationZone'):
+            if self.form.checkVelocity.isChecked():
+                yield 'green', self.centre, inputVector(self.form, 'inputU')
+        elif self.form.comboBoxCorrelation.currentIndex() == CfdZone.POROUS_CORRELATIONS.index('Jakob'):
+            yield 'green', self.centre, inputVector(self.form, 'inputTubeAxis', 'XYZ')
+            yield 'blue', self.centre, inputVector(self.form, 'inputBundleLayerNormal', 'XYZ')
+        else:
+            for index, colour in enumerate(('green', 'blue', 'orange'), 1):
+                yield colour, self.centre, inputVector(self.form, 'e' + str(index))
 
     def load(self):
         if self.obj.Name.startswith('PorousZone'):
@@ -401,5 +424,6 @@ class TaskPanelCfdZone:
         doc.resetEdit()
 
     def closing(self):
+        self.preview.close()
         # We call this from unsetEdit to ensure cleanup
         self.faceSelector.closing()

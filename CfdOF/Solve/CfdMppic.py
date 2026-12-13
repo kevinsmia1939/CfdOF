@@ -11,6 +11,7 @@ from CfdOF import CfdTools
 
 if FreeCAD.GuiUp:
     import FreeCADGui
+    from CfdOF.PreviewShapes import DirectionPreview, previewCentre
     from PySide import QtGui
 
 
@@ -182,6 +183,7 @@ class ViewProviderCfdMppic:
         return True
 
     def unsetEdit(self, vobj, mode):
+        self.taskd.preview.close()
         FreeCADGui.Control.closeDialog()
         self.taskd = None
 
@@ -261,6 +263,17 @@ class TaskPanelCfdMppic:
         self.error = QtGui.QLabel()
         self.error.setWordWrap(True)
         layout.addRow(self.error)
+        self.centre = previewCentre(obj)
+        self.preview = DirectionPreview(self, self.previewVectors)
+
+    def previewVectors(self):
+        if self.enabled.isChecked():
+            for name, colour in (('MppicGravity', 'orange'), ('MppicInitialVelocity', 'green')):
+                try:
+                    vector = FreeCAD.Vector(*(float(c.text()) for c in self.fields[name]))
+                except ValueError:
+                    continue
+                yield colour, self.centre, vector
 
     def getStandardButtons(self):
         return QtGui.QDialogButtonBox.Ok | QtGui.QDialogButtonBox.Cancel

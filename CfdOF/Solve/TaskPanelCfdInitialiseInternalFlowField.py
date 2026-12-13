@@ -30,6 +30,7 @@ import os.path
 import FreeCAD
 if FreeCAD.GuiUp:
     import FreeCADGui
+    from CfdOF.PreviewShapes import DirectionPreview, inputVector, previewCentre
 from CfdOF import CfdTools
 from CfdOF.CfdTools import getQuantity, setQuantity, storeIfChanged
 
@@ -67,6 +68,12 @@ class TaskPanelCfdInitialiseInternalFlowField:
 
         self.alphas = {}
         self.load()
+        self.centre = previewCentre(obj)
+        self.preview = DirectionPreview(self, self.previewVectors)
+
+    def previewVectors(self):
+        if self.form.radioButtonSpecifyValuesU.isChecked():
+            yield 'green', self.centre, inputVector(self.form, 'U')
 
     def load(self):
         potential_u = self.obj.PotentialFlow
@@ -304,5 +311,4 @@ class TaskPanelCfdInitialiseInternalFlowField:
         doc.resetEdit()
 
     def closing(self):
-        # We call this from unsetEdit to allow cleanup
-        return
+        self.preview.close()
