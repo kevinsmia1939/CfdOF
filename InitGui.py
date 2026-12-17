@@ -71,6 +71,7 @@ class CfdOFWorkbench(Workbench):
         import CfdOF.PostProcess.CfdReportingFunction
         import CfdOF.Solve.CfdScalarTransportFunction
         import CfdOF.Solve.CfdMeanVelocityForce
+        import CfdOF.Solve.CfdRotorDisk
         import CfdOF.Solve.CfdMppic
         import CfdOF.CfdOpenPreferencesPage
         import CfdOF.CfdReloadWorkbench
@@ -116,7 +117,7 @@ class CfdOFWorkbench(Workbench):
                   'CfdOF_PhysicsModel', 'CfdOF_FluidMaterial', 'CfdOF_SolidMaterial',
                   'CfdOF_FluidBoundary', 'CfdOF_SolidBoundary', 'CfdOF_RegionCoupledInterface',
                   'CfdOF_InitialiseInternal',
-                  'CfdOF_InitialisationZone', 'CfdOF_PorousZone', 'CfdOF_MeanVelocityForce',
+                  'CfdOF_InitialisationZone', 'CfdOF_PorousZone', 'CfdOF_MeanVelocityForce', 'CfdOF_RotorDisk',
                   'CfdOF_ReportingFunctions', 'CfdOF_ScalarTransportFunctions',
                   'CfdOF_MppicSetup', 'CfdOF_SolverControl',
                   ('M', 'CfdOF_OpenPreferences',),

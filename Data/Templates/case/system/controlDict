@@ -8,7 +8,13 @@ FoamFile
 }
 // * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
 
+%{%(physics/SolverChoice%)
+%:incompressibleDriftFlux
+application     foamRun;
+solver          incompressibleDriftFlux;
+%:default
 application     %(solver/SolverName%);
+%}
 
 %{%(solver/SolverName%)
 %:chtMultiRegionSimpleFoam chtMultiRegionFoam
@@ -22,14 +28,24 @@ startTime       0;
 stopAt          endTime;
 
 %{%(physics/Time%)
-%:Steady
+%:Steady PseudoSteady SteadyDrift
+%{%(physics/Time%)
+%:SteadyDrift
+deltaT          %(solver/DriftAlphaStep%);
+endTime         %(solver/DriftEnd%);
+%:default
 deltaT          1;
 
 endTime         %(solver/MaxIterations%);
+%}
 
 writeControl    timeStep;
 
 writeInterval   %(solver/SteadyWriteInterval%);
+%{%(physics/Time%)
+%:PseudoSteady SteadyDrift
+adjustTimeStep  no;
+%}
 
 purgeWrite      %(solver/PurgeWrite%);
 
@@ -54,6 +70,8 @@ adjustTimeStep  yes;
 maxCo           %(solver/MaxCFLNumber%);
 
 %{%(solver/IgnitionMaxTimeStep%)
+%:None
+%:default
 maxDeltaT       %(solver/IgnitionMaxTimeStep%);
 %}
 

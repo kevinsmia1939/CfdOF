@@ -30,8 +30,10 @@ import os.path
 import FreeCAD
 if FreeCAD.GuiUp:
     import FreeCADGui
+    from PySide import QtGui
     from CfdOF.PreviewShapes import DirectionPreview, inputVector, previewCentre
 from CfdOF import CfdTools
+from CfdOF.Solve import InitialFill
 from CfdOF.CfdTools import getQuantity, setQuantity, storeIfChanged
 
 
@@ -66,10 +68,56 @@ class TaskPanelCfdInitialiseInternalFlowField:
             "Initialise the pressure field using an incompressible, potential "
             "(irrotational) flow assumption.")
 
+        self.twoPhase = physics_model.Phase == 'FreeSurface' and len(material_objs) == 2
+        if self.twoPhase:
+            self.setupFill()
         self.alphas = {}
         self.load()
         self.centre = previewCentre(obj)
         self.preview = DirectionPreview(self, self.previewVectors)
+
+    def setupFill(self):
+        layout = self.form.volumeFractionsFrame.layout()
+        self.fillMethod = QtGui.QComboBox()
+        self.fillMethod.addItems(InitialFill.METHODS)
+        layout.insertRow(1, 'Initialisation method', self.fillMethod)
+        self.fillFluid = QtGui.QComboBox()
+        self.fillFluid.addItems([m.Label for m in self.material_objs])
+        self.remainingFluid = QtGui.QLabel()
+        self.fillDirection = QtGui.QComboBox()
+        self.fillDirection.addItems(InitialFill.DIRECTIONS)
+        self.fillDirection.setToolTip('From bottom to top. Automatic uses the opposite of gravity.')
+        self.fillVolume = QtGui.QDoubleSpinBox()
+        self.fillVolume.setDecimals(6)
+        self.fillVolume.setRange(0, 1e15)
+        self.fillVolume.setSuffix(' mL')
+        self.fillVolume.setValue(self.obj.FillVolumeML)
+        self.fillPercentage = QtGui.QDoubleSpinBox()
+        self.fillPercentage.setDecimals(4)
+        self.fillPercentage.setRange(0, 100)
+        self.fillPercentage.setSuffix(' %')
+        self.fillPercentage.setValue(self.obj.FillPercentage)
+        for label, field in [('Fill fluid', self.fillFluid), ('Remaining fluid', self.remainingFluid),
+                             ('Fill volume', self.fillVolume), ('Fill percentage', self.fillPercentage),
+                             ('Fill direction', self.fillDirection)]:
+            layout.addRow(label, field)
+        self.fillMethod.setCurrentText(self.obj.FillMethod)
+        self.fillDirection.setCurrentText(self.obj.FillDirection)
+        self.fillFluid.setCurrentIndex(int(self.obj.FillFluid == self.material_objs[1].Name))
+        self.fillFluid.currentIndexChanged.connect(self.updateFill)
+        self.fillMethod.currentIndexChanged.connect(self.updateFill)
+        self.updateFill()
+
+    def updateFill(self):
+        layout = self.form.volumeFractionsFrame.layout()
+        mode = self.fillMethod.currentIndex()
+        self.remainingFluid.setText(self.material_objs[1 - self.fillFluid.currentIndex()].Label)
+        for field, visible in ((self.form.comboFluid, mode == 0), (self.form.inputVolumeFraction, mode == 0),
+                               (self.fillFluid, mode != 0), (self.remainingFluid, mode != 0),
+                               (self.fillVolume, mode == 1), (self.fillPercentage, mode == 2),
+                               (self.fillDirection, mode != 0)):
+            field.setVisible(visible)
+            layout.labelForField(field).setVisible(visible)
 
     def previewVectors(self):
         if self.form.radioButtonSpecifyValuesU.isChecked():
@@ -237,8 +285,14 @@ class TaskPanelCfdInitialiseInternalFlowField:
         self.alphas[self.form.comboFluid.currentText()] = getQuantity(self.form.inputVolumeFraction)
 
     def accept(self):
+        if self.twoPhase and self.fillMethod.currentIndex():
+            try:
+                InitialFill.upward(self.fillDirection.currentText(),
+                                   [getattr(self.physicsModel, 'g'+k).Value for k in 'xyz'])
+            except ValueError as err:
+                CfdTools.cfdErrorBox(str(err))
+                return False
         doc = FreeCADGui.getDocument(self.obj.Document)
-        doc.resetEdit()
 
         # Velocity
         storeIfChanged(self.obj, 'PotentialFlow', self.form.radioButtonPotentialFlowU.isChecked())
@@ -254,6 +308,14 @@ class TaskPanelCfdInitialiseInternalFlowField:
 
         # Multiphase
         storeIfChanged(self.obj, 'VolumeFractions', self.alphas)
+        if self.twoPhase:
+            storeIfChanged(self.obj, 'FillMethod', self.fillMethod.currentText())
+            storeIfChanged(self.obj, 'FillFluid', self.material_objs[self.fillFluid.currentIndex()].Name)
+            storeIfChanged(self.obj, 'FillVolumeML', self.fillVolume.value())
+            storeIfChanged(self.obj, 'FillPercentage', self.fillPercentage.value())
+            storeIfChanged(self.obj, 'FillDirection', self.fillDirection.currentText())
+        elif self.physicsModel.Phase == 'FreeSurface':
+            storeIfChanged(self.obj, 'FillMethod', InitialFill.METHODS[0])
 
         # Thermal
         storeIfChanged(self.obj, 'UseInletTemperatureValue', self.form.checkUseInletValuesThermal.isChecked())
@@ -305,6 +367,9 @@ class TaskPanelCfdInitialiseInternalFlowField:
                     self.obj.Name, boundaryTurb))
         elif self.obj.BoundaryTurb:
             FreeCADGui.doCommand("FreeCAD.ActiveDocument.{}.BoundaryTurb = None".format(self.obj.Name))
+
+        doc.resetEdit()
+        return True
 
     def reject(self):
         doc = FreeCADGui.getDocument(self.obj.Document)

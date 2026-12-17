@@ -27,7 +27,7 @@ NUMERIC_FIELDS = (
 )
 VECTOR_FIELDS = (
     ("MppicInitialVelocity", (0.0, 0.0, 0.0), "Initial particle velocity (m/s)"),
-    ("MppicGravity", (0.0, -9.81, 0.0), "Gravity (m/s²)"),
+    ("MppicGravity", (0.0, 0.0, -9.81), "Gravity (m/s²)"),
 )
 
 
@@ -202,6 +202,11 @@ class TaskPanelCfdMppic:
         layout = QtGui.QFormLayout(self.form)
         self.enabled = QtGui.QCheckBox("Use MPPICFoam")
         self.enabled.setChecked(obj.MppicEnabled)
+        analysis = CfdTools.getParentAnalysisObject(obj)
+        physics = CfdTools.getPhysicsModel(analysis) if analysis else None
+        if getattr(physics, 'SolverChoice', 'Automatic') != 'Automatic':
+            self.enabled.setEnabled(False)
+            self.enabled.setToolTip("Change the solver in Physics Model to enable or disable MPPICFoam.")
         layout.addRow(self.enabled)
         settings = QtGui.QWidget()
         form = QtGui.QFormLayout(settings)

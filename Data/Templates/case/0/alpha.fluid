@@ -1,5 +1,5 @@
 %{%(solver/SolverName%)
-%:interFoam multiphaseInterFoam
+%:interFoam multiphaseInterFoam driftFluxFoam
 %{%(initialValues/VolumeFractions%)
 %[_header%]
 FoamFile

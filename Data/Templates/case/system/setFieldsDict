@@ -33,7 +33,7 @@ regions
 %:Uz
 %:Pressure
 %{%(solver/SolverName%)
-%:interFoam multiphaseInterFoam
+%:interFoam multiphaseInterFoam driftFluxFoam
             volScalarFieldValue p_rgh %(initialisationZones/%(2%)/Pressure%)
 %:simpleFoam porousSimpleFoam pimpleFoam SRFSimpleFoam
             volScalarFieldValue p %(initialisationZones/%(2%)/KinematicPressure%)
@@ -48,7 +48,7 @@ regions
 %}
 %:VolumeFractions
 %{%(solver/SolverName%)
-%:interFoam multiphaseInterFoam
+%:interFoam multiphaseInterFoam driftFluxFoam
 %{%(initialisationZones/%(2%)/VolumeFractions%)
             volScalarFieldValue alpha.%(0%) %(initialisationZones/%(3%)/VolumeFractions/%(0%)%)
 %}
@@ -72,7 +72,7 @@ regions
 %:Uz
 %:Pressure
 %{%(solver/SolverName%)
-%:interFoam multiphaseInterFoam
+%:interFoam multiphaseInterFoam driftFluxFoam
             volScalarFieldValue p_rgh %(initialisationZones/%(2%)/Pressure%)
 %:simpleFoam porousSimpleFoam pimpleFoam
             volScalarFieldValue p %(initialisationZones/%(2%)/KinematicPressure%)
@@ -83,7 +83,7 @@ regions
             volScalarFieldValue T %(initialisationZones/%(2%)/Temperature%)
 %:VolumeFractions
 %{%(solver/SolverName%)
-%:interFoam multiphaseInterFoam
+%:interFoam multiphaseInterFoam driftFluxFoam
 %{%(initialisationZones/%(2%)/VolumeFractions%)
             volScalarFieldValue alpha.%(0%) %(initialisationZones/%(3%)/VolumeFractions/%(0%)%)
 %}

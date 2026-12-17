@@ -275,6 +275,12 @@ class CfdSolverFoam(object):
             "TimeStepControl",
             QT_TRANSLATE_NOOP("App::Property", "Time step increment"),
         )
+        addObjectProperty(obj, "DriftAlphaStep", "0.001 s", "App::PropertyQuantity",
+                          "IterationControl", "Concentration update step per SIMPLE iteration")
+        addObjectProperty(obj, "PseudoMaxDeltaT", "0.001 s", "App::PropertyQuantity",
+                          "IterationControl", "Maximum local pseudo-time step for Foundation drift flux")
+        addObjectProperty(obj, "PseudoMaxCo", 0.5, "App::PropertyFloat",
+                          "IterationControl", "Maximum local Courant number for Foundation drift flux")
         addObjectProperty(
             obj,
             "MaxCFLNumber",

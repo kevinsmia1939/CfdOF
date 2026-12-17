@@ -36,7 +36,7 @@ zones
 %:Uz
 %:Pressure
 %{%(solver/SolverName%)
-%:interFoam multiphaseInterFoam
+%:interFoam multiphaseInterFoam driftFluxFoam
             p_rgh %(initialisationZones/%(2%)/Pressure%);
 %:simpleFoam porousSimpleFoam pimpleFoam SRFSimpleFoam
             p %(initialisationZones/%(2%)/KinematicPressure%);
@@ -51,7 +51,7 @@ zones
 %}
 %:VolumeFractions
 %{%(solver/SolverName%)
-%:interFoam multiphaseInterFoam
+%:interFoam multiphaseInterFoam driftFluxFoam
 %{%(initialisationZones/%(2%)/VolumeFractions%)
             alpha.%(0%) %(initialisationZones/%(3%)/VolumeFractions/%(0%)%);
 %}
@@ -77,7 +77,7 @@ zones
 %:Uz
 %:Pressure
 %{%(solver/SolverName%)
-%:interFoam multiphaseInterFoam
+%:interFoam multiphaseInterFoam driftFluxFoam
             p_rgh %(initialisationZones/%(2%)/Pressure%);
 %:simpleFoam porousSimpleFoam pimpleFoam
             p %(initialisationZones/%(2%)/KinematicPressure%);
@@ -88,7 +88,7 @@ zones
             T %(initialisationZones/%(2%)/Temperature%);
 %:VolumeFractions
 %{%(solver/SolverName%)
-%:interFoam multiphaseInterFoam
+%:interFoam multiphaseInterFoam driftFluxFoam
 %{%(initialisationZones/%(2%)/VolumeFractions%)
             alpha.%(0%) %(initialisationZones/%(3%)/VolumeFractions/%(0%)%);
 %}

@@ -138,9 +138,16 @@ SIMPLE
     pRefCell    0;
 }
 
-%:Transient
+%:Transient PseudoSteady SteadyDrift
 PIMPLE
 {
+%{%(physics/Time%)
+%:PseudoSteady
+    maxDeltaT       %(solver/PseudoMaxDeltaT%);
+    maxCo           %(solver/PseudoMaxCo%);
+%:SteadyDrift
+    momentumPredictor no;
+%}
 %{%(MovingMeshRegionsPresent%)
 %:True
     correctMeshPhi  yes;
@@ -151,10 +158,15 @@ PIMPLE
 %}
 %}
 %{%(solver/SolverName%)
-%:interFoam multiphaseInterFoam
+%:interFoam multiphaseInterFoam driftFluxFoam
     nOuterCorrectors 1;
     nNonOrthogonalCorrectors 2;
+%{%(physics/Time%)
+%:SteadyDrift
+    nCorrectors         1;
+%:default
     nCorrectors         3;
+%}
 %:default
     nOuterCorrectors 1;
     nNonOrthogonalCorrectors 2;
@@ -279,22 +291,55 @@ solvers
 
 %}
 %{%(solver/SolverName%)
-%:interFoam multiphaseInterFoam
+%:interFoam multiphaseInterFoam driftFluxFoam
     "alpha.*"
     {
+%{%(physics/Time%)
+%:SteadyDrift PseudoSteady
+%:default
         nAlphaCorr      1;
         nAlphaSubCycles 1;
+%}
+%{%(solver/SolverName%)
+%:driftFluxFoam
+        nCorrectors 2;
+        nSubCycles 1;
+        MULES { nIter 3; globalBounds yes; }
+%:default
         #include "cAlpha"
+%}
 
         MULESCorr       yes;
         nLimiterIter    7;
 
         solver          smoothSolver;
         smoother        symGaussSeidel;
+%{%(physics/Time%)
+%:SteadyDrift
+        // Avoid oversolving a nearly uniform fraction at startup.
+        tolerance       1e-6;
+        relTol          0.1;
+        minIter         1;
+%:default
+        tolerance       1e-8;
+        relTol          0;
+%}
+    }
+
+%{%(solver/SolverName%)
+%:driftFluxFoam
+%{%(physics/DriftGreen%)
+%:True
+    // Resolve the implicit packing flux separately from alpha advection.
+    alpha.%(fluidProperties/0/Name%)Diffusion
+    {
+        solver          PCG;
+        preconditioner  DIC;
         tolerance       1e-8;
         relTol          0;
     }
-
+%}
+%}
 %:buoyantSimpleFoam buoyantPimpleFoam
     h
     {
@@ -453,7 +498,17 @@ relaxationFactors
         rho             %(solver/rhoRelaxation%);
 %}
     }
-%:Transient
+%:SteadyDrift
+    equations
+    {
+        "U(Final)?" %(solver/URelaxation%);
+        "(k|epsilon)(Final)?" %(solver/TurbulenceRelaxation%);
+    }
+    fields
+    {
+        "p_rgh(Final)?" %(solver/pRelaxation%);
+    }
+%:Transient PseudoSteady
     equations
     {
         U               %(solver/URelaxation%);

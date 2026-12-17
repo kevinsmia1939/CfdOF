@@ -16,9 +16,15 @@
   <layout class="QVBoxLayout" name="verticalLayout">
    <item>
     <widget class="QLabel" name="labelOpenFoamSolver">
+     <property name="wordWrap"><bool>true</bool></property>
      <property name="text">
       <string>OpenFOAM solver</string>
      </property>
+    </widget>
+   </item>
+   <item>
+    <widget class="QLabel" name="driftPeak">
+     <property name="wordWrap"><bool>true</bool></property>
     </widget>
    </item>
    <item>
@@ -222,7 +228,46 @@
        </property>
       </widget>
      </item>
-     <item row="5" column="0">
+     <item row="5" column="0" colspan="2">
+      <widget class="QLabel" name="labelPseudoMaxCo">
+       <property name="text"><string>Maximum local Courant number</string></property>
+      </widget>
+     </item>
+     <item row="5" column="2">
+      <widget class="QDoubleSpinBox" name="inputPseudoMaxCo">
+       <property name="decimals"><number>6</number></property>
+       <property name="minimum"><double>0.000001</double></property>
+       <property name="maximum"><double>10000</double></property>
+       <property name="singleStep"><double>0.1</double></property>
+      </widget>
+     </item>
+     <item row="6" column="0" colspan="2">
+      <widget class="QLabel" name="labelURelaxation">
+       <property name="text"><string>Velocity relaxation</string></property>
+      </widget>
+     </item>
+     <item row="6" column="2">
+      <widget class="QDoubleSpinBox" name="inputURelaxation">
+       <property name="decimals"><number>6</number></property>
+       <property name="minimum"><double>0.000001</double></property>
+       <property name="maximum"><double>1</double></property>
+       <property name="singleStep"><double>0.01</double></property>
+      </widget>
+     </item>
+     <item row="7" column="0" colspan="2">
+      <widget class="QLabel" name="labelPRelaxation">
+       <property name="text"><string>Pressure relaxation</string></property>
+      </widget>
+     </item>
+     <item row="7" column="2">
+      <widget class="QDoubleSpinBox" name="inputPRelaxation">
+       <property name="decimals"><number>6</number></property>
+       <property name="minimum"><double>0.000001</double></property>
+       <property name="maximum"><double>1</double></property>
+       <property name="singleStep"><double>0.01</double></property>
+      </widget>
+     </item>
+     <item row="8" column="0">
       <widget class="QLabel" name="label">
        <property name="font">
         <font>
@@ -235,7 +280,7 @@
        </property>
       </widget>
      </item>
-     <item row="6" column="0" colspan="3">
+     <item row="9" column="0" colspan="3">
       <widget class="QCheckBox" name="inputParallel">
        <property name="sizePolicy">
         <sizepolicy hsizetype="Preferred" vsizetype="Fixed">
@@ -248,7 +293,7 @@
        </property>
       </widget>
      </item>
-     <item row="7" column="0" colspan="2">
+     <item row="10" column="0" colspan="2">
       <widget class="QFrame" name="ParallelCoresFrame">
        <property name="frameShape">
         <enum>QFrame::NoFrame</enum>

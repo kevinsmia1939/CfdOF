@@ -63,12 +63,22 @@ def main():
         if not path.is_file() or path.read_text() != text:
             path.write_text(text)
     env = dict(os.environ, CFDOF_MPPIC_BIN=str(binary))
-    subprocess.run(["wmake"], cwd=build / "MPPICFoam", env=env, check=True)
+    # FreeCAD displays all stderr in red, including harmless compiler diagnostics.
+    log = Path.cwd() / "log.buildMppicCarrierSolver"
+    print(f"Preparing MPPICFoam with carrier forces. The first build can take several minutes. See {log}", flush=True)
+    with log.open("w") as stream:
+        result = subprocess.run(["wmake"], cwd=build / "MPPICFoam", env=env,
+                                stdout=stream, stderr=subprocess.STDOUT)
+    if result.returncode or not os.access(binary / "MPPICFoam", os.X_OK):
+        lines = log.read_text(errors="replace").splitlines()
+        reason = next((line for line in lines if "error:" in line.lower()), None)
+        raise RuntimeError(f"{reason or 'No working executable produced'}. See {log}")
+    print("MPPICFoam is ready. Preparing the mesh and particle injection.", flush=True)
 
 
 if __name__ == "__main__":
     try:
         main()
     except (KeyError, OSError, RuntimeError, subprocess.CalledProcessError) as err:
-        raise SystemExit(f"Cannot build MPPICFoam with carrier mean velocity force: {err}")
+        raise SystemExit(f"Fatal error: Cannot build MPPICFoam with carrier momentum sources: {err}")
 %}

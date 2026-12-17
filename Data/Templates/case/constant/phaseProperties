@@ -1,5 +1,5 @@
 %{%(solver/SolverName%)
-%:interFoam multiphaseInterFoam
+%:interFoam multiphaseInterFoam driftFluxFoam
 %[_header%]
 FoamFile
 {
@@ -17,7 +17,39 @@ phases
 %}
 );
 
+%{%(solver/SolverName%)
+%:driftFluxFoam
+%{%(physics/DriftGreen%)
+%:True
+packingDispersionModel Green;
+GreenCoeffs
+{
+    alphaGel %(physics/DriftGelFraction%);
+    sigma0 %(physics/DriftSigma0%);
+    n %(physics/DriftGreenExponent%);
+}
+%}
+%{%(physics/DriftSettlingModel%)
+%:MichaelsBolger
+alphaMax %(physics/DriftPackingFraction%);
+relativeVelocityModel MichaelsBolger;
+MichaelsBolgerCoeffs
+{
+    Vc %(physics/DriftVc%);
+    a0 0;
+    a1 %(physics/DriftPackingExponent%);
+}
+%:default
+relativeVelocityModel simple;
+simpleCoeffs
+{
+    Vc %(physics/DriftVc%);
+    a %(physics/DriftExponent%);
+}
+%}
+%:default
 sigma 0.0;
+%}
 
 // ************************************************************************* //
 %}

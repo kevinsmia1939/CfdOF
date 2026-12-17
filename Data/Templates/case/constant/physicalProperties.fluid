@@ -1,5 +1,5 @@
 %{%(solver/SolverName%)
-%:interFoam multiphaseInterFoam
+%:interFoam multiphaseInterFoam driftFluxFoam
 %{%(fluidProperties%)
 %[_header%]
 FoamFile
@@ -11,7 +11,21 @@ FoamFile
 }
 // * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
 
+%{%(solver/SolverName%)
+%:driftFluxFoam
+%{%(0%)
+%:0
+viscosityModel  slurry;
+%{%(physics/DriftSettlingModel%)
+%:MichaelsBolger
+alphaMax %(physics/DriftPackingFraction%);
+%}
+%:default
 viscosityModel  constant;
+%}
+%:default
+viscosityModel  constant;
+%}
 nu              %(fluidProperties/%(0%)/KinematicViscosity%);
 rho             %(fluidProperties/%(0%)/Density%);
 

@@ -112,6 +112,34 @@ def initPrevArrow(scene, node, transform_node, r, g, b):
     scene.addChild(node)
 
 
+def initRotationArrow(scene, node, transform, r, g, b):
+    """Right-handed arc around local +Y, ending on +X with tangent -Z."""
+    node.addChild(transform)
+    colour = coin.SoBaseColor()
+    colour.rgb = (r, g, b)
+    node.addChild(colour)
+    style = coin.SoDrawStyle()
+    style.lineWidth = 4
+    node.addChild(style)
+    radius = 2.6
+    points = coin.SoCoordinate3()
+    angles = [math.radians(degrees) for degrees in range(-270, 1, 5)]
+    points.point.setValues(0, len(angles), [(radius*math.cos(a), 0, -radius*math.sin(a)) for a in angles])
+    node.addChild(points)
+    line = coin.SoLineSet()
+    line.numVertices.setValue(len(angles))
+    node.addChild(line)
+    tip = coin.SoTransform()
+    tip.translation.setValue(radius, 0, -0.5)
+    tip.rotation.setValue(coin.SbVec3f(1, 0, 0), -math.pi / 2)
+    node.addChild(tip)
+    cone = coin.SoCone()
+    cone.bottomRadius = 0.43
+    cone.height = 1
+    node.addChild(cone)
+    scene.addChild(node)
+
+
 def scalePreviewArrow(view, transform):
     # The arrow geometry is four units long. Scale it to 72 viewport pixels
     # at its anchor, retaining its world-space orientation and foreshortening.
@@ -142,7 +170,7 @@ class DirectionPreview:
     """Display the active (colour, anchor, direction) vectors of a task panel."""
     colours = {'green': (0, 1, 0), 'orange': (1, .55, 0), 'blue': (.1, .65, 1)}
 
-    def __init__(self, panel, vectors):
+    def __init__(self, panel, vectors, rotation_colour=None):
         from PySide import QtCore
         self.view = FreeCADGui.getDocument(panel.obj.Document).activeView()
         self.scene = self.view.getSceneGraph()
@@ -152,6 +180,7 @@ class DirectionPreview:
         self.root.addChild(style)
         self.scene.addChild(self.root)
         self.arrows = {}
+        self.rotation_colour = rotation_colour
         self.vectors = vectors
         self.timer = QtCore.QTimer(panel.form)
         self.timer.timeout.connect(self.update)
@@ -168,7 +197,8 @@ class DirectionPreview:
                 if colour not in self.arrows:
                     switch = coin.SoSwitch()
                     transform = coin.SoTransform()
-                    initPrevArrow(switch, coin.SoSeparator(), transform, *self.colours[colour])
+                    build = initRotationArrow if colour == self.rotation_colour else initPrevArrow
+                    build(switch, coin.SoSeparator(), transform, *self.colours[colour])
                     self.root.addChild(switch)
                     self.arrows[colour] = switch, transform, None
                 switch, transform, previous = self.arrows[colour]

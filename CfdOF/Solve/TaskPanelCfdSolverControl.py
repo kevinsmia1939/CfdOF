@@ -35,7 +35,7 @@ import os.path
 import shutil
 import time
 from CfdOF.CfdConsoleProcess import CfdConsoleProcess
-from CfdOF.Solve import CfdSolverFoam, ReactingFlow
+from CfdOF.Solve import CfdSolverFoam, ReactingFlow, SolverSelection
 from CfdOF.CfdTools import setQuantity, getQuantity, indexOrDefault, storeIfChanged
 if FreeCAD.GuiUp:
     import FreeCADGui
@@ -64,11 +64,28 @@ class TaskPanelCfdSolverControl:
                                                                     stdout_hook=self.gotOutputLines,
                                                                     stderr_hook=self.gotErrorLines)
         self.form.comboBoxStartFrom.addItems(CfdSolverFoam.START_FROM_NAMES)
+        self.steadyDrift = (self.physics_object.Time == "Steady" and
+                            self.physics_object.SolverChoice == "incompressibleDriftFlux")
+        self.pseudoSteady = self.steadyDrift and self.physics_object.DriftSteadyMethod != 'SIMPLE'
+        for control in (self.form.labelURelaxation, self.form.inputURelaxation,
+                        self.form.labelPRelaxation, self.form.inputPRelaxation):
+            control.setVisible(self.steadyDrift and not self.pseudoSteady)
+        self.form.inputURelaxation.setToolTip(
+            "Reduce this factor if the rotor force grows rapidly during SIMPLE iterations.")
+        self.form.driftPeak.hide()
+        self.driftLimit = None
+        self.form.labelPseudoMaxCo.setVisible(self.pseudoSteady)
+        self.form.inputPseudoMaxCo.setVisible(self.pseudoSteady)
         if self.physics_object.Time == "Steady":
             self.form.inputFieldEndTime.setVisible(False)
             self.form.inputFieldWriteInterval.setVisible(False)
-            self.form.inputFieldTimeStep.setVisible(False)
-            self.form.labelTimeStep.setVisible(False)
+            self.form.inputFieldTimeStep.setVisible(self.steadyDrift)
+            self.form.labelTimeStep.setVisible(self.steadyDrift)
+            if self.steadyDrift:
+                self.form.labelTimeParameters.setText("Pseudo-time controls" if self.pseudoSteady else "SIMPLE controls")
+                self.form.labelEndTime.setText("Maximum iterations")
+                self.form.labelWriteInterval.setText("Write every (iterations)")
+                self.form.labelTimeStep.setText("Maximum local time step" if self.pseudoSteady else "Concentration step")
         else:
             self.form.spinBoxEndTime.setVisible(False)
             self.form.spinBoxWriteInterval.setVisible(False)
@@ -101,6 +118,12 @@ class TaskPanelCfdSolverControl:
         self.form.inputFieldWriteInterval.setToolTip("The time period between each write of the time step")
         self.form.spinBoxWriteInterval.setToolTip("The iterations between each write of the time step")
         self.form.inputFieldTimeStep.setToolTip("The maximum time step for the simulation (might decrease to maintaine the limits for CFnumber and maxCo ..etc)")
+        if self.steadyDrift:
+            self.form.inputFieldTimeStep.setToolTip(
+                "Upper limit for each cell's local pseudo-time step." if self.pseudoSteady else
+                "Euler step for concentration. Output folder numbers equal iteration × step.")
+            self.form.spinBoxEndTime.setToolTip("Maximum iteration count from the start of the case.")
+            self.form.spinBoxWriteInterval.setToolTip("Number of iterations between saved results.")
         self.form.inputParallel.setToolTip("Whether to Solve the Case in Parallel")
         self.form.inputParallelCores.setToolTip("Number of Parallel Cores to Use")
 
@@ -123,6 +146,13 @@ class TaskPanelCfdSolverControl:
         self.form.comboBoxStartFrom.setCurrentIndex(
             indexOrDefault(CfdSolverFoam.START_FROM, self.solver_object.StartFrom, 0))
         if self.physics_object.Time == "Steady":
+            if self.pseudoSteady:
+                setQuantity(self.form.inputFieldTimeStep, self.solver_object.PseudoMaxDeltaT)
+                self.form.inputPseudoMaxCo.setValue(self.solver_object.PseudoMaxCo)
+            elif self.steadyDrift:
+                setQuantity(self.form.inputFieldTimeStep, self.solver_object.DriftAlphaStep)
+                self.form.inputURelaxation.setValue(self.solver_object.URelaxation)
+                self.form.inputPRelaxation.setValue(self.solver_object.pRelaxation)
             self.form.spinBoxEndTime.setValue(self.solver_object.MaxIterations)
             self.form.spinBoxWriteInterval.setValue(self.solver_object.SteadyWriteInterval)
         else:
@@ -137,6 +167,13 @@ class TaskPanelCfdSolverControl:
         storeIfChanged(self.solver_object, 'StartFrom',
             CfdSolverFoam.START_FROM[self.form.comboBoxStartFrom.currentIndex()])
         if self.physics_object.Time == "Steady":
+            if self.pseudoSteady:
+                storeIfChanged(self.solver_object, 'PseudoMaxDeltaT', getQuantity(self.form.inputFieldTimeStep))
+                storeIfChanged(self.solver_object, 'PseudoMaxCo', self.form.inputPseudoMaxCo.value())
+            elif self.steadyDrift:
+                storeIfChanged(self.solver_object, 'DriftAlphaStep', getQuantity(self.form.inputFieldTimeStep))
+                storeIfChanged(self.solver_object, 'URelaxation', self.form.inputURelaxation.value())
+                storeIfChanged(self.solver_object, 'pRelaxation', self.form.inputPRelaxation.value())
             CfdTools.storeIfChanged(self.solver_object, 'MaxIterations', self.form.spinBoxEndTime.value())
             CfdTools.storeIfChanged(self.solver_object, 'SteadyWriteInterval', self.form.spinBoxWriteInterval.value())
         else:
@@ -272,6 +309,13 @@ class TaskPanelCfdSolverControl:
             self.form.labelOpenFoamSolver.setText("OpenFOAM solver unavailable")
             self.form.labelOpenFoamSolver.setToolTip(str(err))
         else:
+            choice = getattr(self.physics_object, 'SolverChoice', 'Automatic')
+            if choice != 'Automatic':
+                name = SolverSelection.label(choice)
+                if self.steadyDrift:
+                    name += " — " + self.physics_object.DriftSteadyMethod
+            elif name == 'driftFluxFoam':
+                name = 'driftFluxFoam / incompressibleDriftFlux'
             self.form.labelOpenFoamSolver.setText(f"OpenFOAM solver: {name}")
             self.form.labelOpenFoamSolver.setToolTip("Logical solver selected by CfdOF. "
                                                    "Foundation may launch an equivalent solver module.")
@@ -439,6 +483,11 @@ class TaskPanelCfdSolverControl:
         self.solver_object.Proxy.solver_process = CfdConsoleProcess(finished_hook=self.solverFinished,
                                                                     stdout_hook=self.gotOutputLines,
                                                                     stderr_hook=self.gotErrorLines)
+        self.driftLimit = (self.physics_object.DriftPackingFraction
+                           if self.physics_object.SolverChoice == 'incompressibleDriftFlux' else None)
+        self.driftWarningShown = False
+        self.pendingPeak = None
+        self.form.driftPeak.hide()
         self.solver_object.Proxy.solver_process.start(cmd, env_vars=env_vars, working_dir=solver_directory)
         if self.solver_object.Proxy.solver_process.waitForStarted():
             # Setting solve button to inactive to ensure that two instances of the same simulation aren't started
@@ -513,6 +562,25 @@ class TaskPanelCfdSolverControl:
 
     def gotOutputLines(self, lines):
         self.solver_runner.processOutput(lines)
+        if self.driftLimit is None:
+            return
+        # The solver reports several alpha solves, including intermediate MULES
+        # corrections. Only compare the last value after diffusion at step end.
+        for line in lines.splitlines():
+            if line.startswith("Phase-1 volume fraction") and "Max(alpha." in line:
+                try:
+                    self.pendingPeak = float(line.rsplit("=", 1)[-1])
+                except ValueError:
+                    self.pendingPeak = None
+            elif line.startswith("ExecutionTime =") and self.pendingPeak is not None:
+                peak = self.pendingPeak
+                self.pendingPeak = None
+                message = f"Peak dispersed fraction {peak:.2%} (maximum {self.driftLimit:.2%})"
+                self.form.driftPeak.setText(message)
+                self.form.driftPeak.show()
+                if peak > self.driftLimit and not self.driftWarningShown:
+                    self.consoleMessage(message + ". Check the settling and packing settings.", 'Warning')
+                    self.driftWarningShown = True
 
     def gotErrorLines(self, lines):
         print_err = self.solver_object.Proxy.solver_process.processErrorOutput(lines)
@@ -543,7 +611,9 @@ class TaskPanelCfdSolverControl:
         case_path = os.path.abspath(os.path.join(self.working_dir, self.solver_object.InputCaseName))
         script_name = "pvScript.py"
         try:
-            if (os.path.isfile(os.path.join(case_path, "0", "U.carrier")) and
+            # Rotor cases include both particle markers and shaft power in pvScript.py.
+            if (not os.path.isfile(os.path.join(case_path, "system", "topoSetRotorDisksDict")) and
+                    os.path.isfile(os.path.join(case_path, "0", "U.carrier")) and
                     os.path.isfile(os.path.join(case_path, "constant", "kinematicCloudProperties"))):
                 script_name = "pvScriptMppic.py"
                 source = os.path.join(CfdTools.getModulePath(), "Data", "Templates", "case", "_pvScriptMppic.py")

@@ -34,6 +34,7 @@ if FreeCAD.GuiUp:
     import FreeCADGui
     from CfdOF.PreviewShapes import DirectionPreview, inputVector, previewCentre
 from CfdOF import CfdTools
+from CfdOF.Solve import CfdMppic, SolverSelection
 from CfdOF.CfdTools import getQuantity, setQuantity, storeIfChanged
 
 
@@ -50,9 +51,19 @@ class TaskPanelCfdPhysicsSelection:
         self.obj = obj
         self.form = FreeCADGui.PySideUic.loadUi(os.path.join(CfdTools.getModulePath(), 'Gui', "TaskPanelPhysics.ui"))
 
+        self.foamDir = CfdTools.getFoamDir()
+        self.form.driftSteadyMethod.addItems(obj.getEnumerationsOfProperty("DriftSteadyMethod"))
+        self.form.driftSteadyMethod.setCurrentText(obj.DriftSteadyMethod)
+        self.form.driftSteadyMethod.currentIndexChanged.connect(self.updateUI)
+        self._applyingSolver = True
+        for name in SolverSelection.PRESETS:
+            self.form.solverComboBox.addItem(SolverSelection.label(name), name)
+        self.form.solverComboBox.setCurrentIndex(self.form.solverComboBox.findData(obj.SolverChoice))
+
         self.form.radioButtonSteady.toggled.connect(self.updateUI)
         self.form.radioButtonTransient.toggled.connect(self.updateUI)
         self.form.radioButtonSinglePhase.toggled.connect(self.updateUI)
+        self.form.radioButtonDriftFlux.toggled.connect(self.updateUI)
         self.form.radioButtonFreeSurface.toggled.connect(self.updateUI)
         self.form.radioButtonMultiRegion.toggled.connect(self.updateUI)
         if hasattr(self.form.checkBoxIsothermal, "checkStateChanged"):
@@ -70,6 +81,8 @@ class TaskPanelCfdPhysicsSelection:
 
         self.form.checkBoxReacting.toggled.connect(self.updateUI)
         self.load()
+        self.form.solverComboBox.currentIndexChanged.connect(self.applySolver)
+        self.applySolver()
         self.centre = previewCentre(obj)
         self.preview = DirectionPreview(self, self.previewVectors)
 
@@ -89,9 +102,27 @@ class TaskPanelCfdPhysicsSelection:
         elif self.obj.Time == 'Transient':
             self.form.radioButtonTransient.toggle()
 
+        self.form.greenPacking.setChecked(self.obj.DriftGreen)
+        self.form.greenPacking.toggled.connect(self.updateUI)
+        self.form.gelFraction.setValue(self.obj.DriftGelFraction)
+        self.form.sigma0.setValue(self.obj.DriftSigma0)
+        self.form.greenExponent.setValue(self.obj.DriftGreenExponent)
+        self.form.settlingModel.addItems(self.obj.getEnumerationsOfProperty("DriftSettlingModel"))
+        self.form.settlingModel.setCurrentText(self.obj.DriftSettlingModel)
+        self.form.settlingModel.currentIndexChanged.connect(self.updateUI)
+        self.form.packingFraction.setValue(self.obj.DriftPackingFraction)
+        analysis = CfdTools.getParentAnalysisObject(self.obj)
+        fluids = CfdTools.getMaterials(analysis) if analysis else []
+        if fluids and fluids[0].Label.lower() == 'sand':
+            self.form.packingLabel.setText('Maximum sand fraction')
+        self.form.packingExponent.setValue(self.obj.DriftPackingExponent)
+        self.form.driftSpeed.setValue(self.obj.DriftSpeed)
+        self.form.driftExponent.setValue(self.obj.DriftExponent)
         # Phase
         if self.obj.Phase == 'Single':
             self.form.radioButtonSinglePhase.toggle()
+        elif self.obj.Phase == 'DriftFlux':
+            self.form.radioButtonDriftFlux.toggle()
         elif self.obj.Phase == 'FreeSurface':
             self.form.radioButtonFreeSurface.toggle()
         elif self.obj.Phase == 'MultiRegion':
@@ -137,9 +168,47 @@ class TaskPanelCfdPhysicsSelection:
 
         setQuantity(self.form.inputSRFRPM, self.obj.SRFModelRPM)
 
+    def applySolver(self):
+        form = self.form
+        name = form.solverComboBox.currentData()
+        preset = SolverSelection.PRESETS[name]
+        self._applyingSolver = True
+        if not preset and form.radioButtonDriftFlux.isChecked():
+            # Automatic uses the portable transient drift-flux setup.
+            form.radioButtonTransient.setChecked(True)
+        if preset:
+            if preset.time:
+                getattr(form, 'radioButton' + preset.time).setChecked(True)
+            phase = 'SinglePhase' if preset.phase == 'Single' else preset.phase
+            getattr(form, 'radioButton' + phase).setChecked(True)
+            form.checkBoxReacting.setChecked(preset.flow == 'Reacting')
+            form.checkBoxIsothermal.setChecked(preset.flow == 'Isothermal')
+            form.checkBoxHighMach.setChecked(preset.flow == 'HighMachCompressible')
+            form.srfCheckBox.setChecked(name == 'SRFSimpleFoam')
+            if name == 'MPPICFoam':
+                form.viscousCheckBox.setChecked(True)
+                form.radioButtonLaminar.setChecked(True)
+        hint = preset.hint if preset else 'CfdOF selects the solver from your physics and analysis objects.'
+        issue = SolverSelection.installationIssue(name, self.foamDir)
+        if issue:
+            hint = (hint + ' ' + issue).strip()
+        self.solverHint = hint
+        form.solverHint.setText(hint)
+        form.solverHint.setVisible(bool(hint))
+        self._applyingSolver = False
         self.updateUI()
 
     def updateUI(self):
+        if self._applyingSolver:
+            return
+        form = self.form
+        name = form.solverComboBox.currentData()
+        preset = SolverSelection.PRESETS[name]
+        form.radioButtonSinglePhase.setEnabled(True)
+        form.radioButtonTransient.setEnabled(True)
+        form.radioButtonLaminar.setEnabled(True)
+        form.radioButtonRANS.setEnabled(True)
+        form.checkBoxReacting.setEnabled(True)
         self.form.TimeFrame.setVisible(True)
         self.form.FlowFrame.setVisible(True)
         self.form.turbulenceFrame.setVisible(True)
@@ -159,13 +228,49 @@ class TaskPanelCfdPhysicsSelection:
         # Steady / transient
         transient = self.form.radioButtonTransient.isChecked()
         self.form.radioButtonFreeSurface.setEnabled(transient and not multi_region and not reacting)
-        advanced_turbulence = transient and not multi_region
+        foundation_drift = name == 'incompressibleDriftFlux'
+        form.greenPacking.setVisible(foundation_drift)
+        for widget in (form.gelFractionLabel, form.gelFraction, form.sigma0Label, form.sigma0,
+                       form.greenExponentLabel, form.greenExponent):
+            widget.setVisible(foundation_drift and form.greenPacking.isChecked())
+        form.settlingModelLabel.setVisible(foundation_drift)
+        form.settlingModel.setVisible(foundation_drift)
+        packed = foundation_drift and form.settlingModel.currentText() == 'MichaelsBolger'
+        form.packingLabel.setVisible(foundation_drift)
+        form.packingFraction.setVisible(foundation_drift)
+        form.packingHelp.setVisible(foundation_drift)
+        if foundation_drift:
+            help_text = ("Michaels–Bolger slows settling to zero at the maximum fraction." if packed else
+                         "Simple settling continues above the maximum fraction.")
+            if form.greenPacking.isChecked():
+                help_text += " Green dispersion resists accumulation above the gel fraction."
+            form.packingHelp.setText(help_text + " CfdOF warns if the maximum is exceeded. "
+                                     "Transport can still raise the local fraction.")
+        form.packingExponentLabel.setVisible(packed)
+        form.packingExponent.setVisible(packed)
+        form.exponentLabel.setVisible(not packed)
+        form.driftExponent.setVisible(not packed)
+        form.driftMethodLabel.setVisible(foundation_drift and not transient)
+        form.driftSteadyMethod.setVisible(foundation_drift and not transient)
+        if foundation_drift:
+            hint = self.solverHint
+            if not transient:
+                if form.driftSteadyMethod.currentText() == 'SIMPLE':
+                    hint += ' SIMPLE solves steady flow. Concentration advances by an Euler step per iteration.'
+                else:
+                    hint += ' Local time stepping seeks equilibrium. Output times are iteration numbers.'
+            form.solverHint.setText(hint)
+        self.form.radioButtonDriftFlux.setEnabled((transient or foundation_drift) and not multi_region and not reacting)
+        drift = self.form.radioButtonDriftFlux.isChecked()
+        self.form.driftSettings.setVisible(drift)
+        two_phase = self.form.radioButtonFreeSurface.isChecked() or drift
+        advanced_turbulence = transient and not multi_region and not drift
         if not advanced_turbulence:
             if self.form.radioButtonDES.isChecked() or self.form.radioButtonLES.isChecked():
                 self.form.radioButtonRANS.toggle()
         self.form.radioButtonDES.setEnabled(advanced_turbulence)
         self.form.radioButtonLES.setEnabled(advanced_turbulence)
-        if not transient and self.form.radioButtonFreeSurface.isChecked():
+        if not transient and two_phase and not foundation_drift:
             self.form.radioButtonSinglePhase.toggle()
 
         # Multi-region forces NonIsothermal flow and disables flow override controls
@@ -175,10 +280,12 @@ class TaskPanelCfdPhysicsSelection:
             self.form.checkBoxHighMach.setChecked(False)
             self.form.checkBoxHighMach.setEnabled(False)
 
-        self.form.viscousCheckBox.setEnabled(not reacting)
+        if drift:
+            self.form.viscousCheckBox.setChecked(True)
+        self.form.viscousCheckBox.setEnabled(not reacting and not drift)
         # Gravity
         self.form.gravityFrame.setEnabled(
-            self.form.radioButtonFreeSurface.isChecked() or multi_region or
+            two_phase or multi_region or
             (not self.form.checkBoxIsothermal.isChecked() and not self.form.checkBoxHighMach.isChecked()))
 
         # SRF model
@@ -186,7 +293,7 @@ class TaskPanelCfdPhysicsSelection:
                        and not multi_region)
         srf_should_be_unchecked = ((not self.form.checkBoxIsothermal.isChecked())
                                    or self.form.radioButtonTransient.isChecked()
-                                   or self.form.radioButtonFreeSurface.isChecked()
+                                   or two_phase
                                    or multi_region)
         self.form.srfCheckBox.setEnabled(srf_capable)
         if srf_should_be_unchecked:
@@ -194,7 +301,7 @@ class TaskPanelCfdPhysicsSelection:
         self.form.srfFrame.setEnabled(self.form.srfCheckBox.isChecked())
 
         # Free surface forces isothermal (only when not multi-region)
-        if self.form.radioButtonFreeSurface.isChecked():
+        if two_phase:
             self.form.checkBoxIsothermal.setChecked(True)
             self.form.checkBoxIsothermal.setEnabled(False)
         elif not multi_region:
@@ -212,8 +319,9 @@ class TaskPanelCfdPhysicsSelection:
             # RANS
             if self.form.radioButtonRANS.isChecked():
                 self.form.turbulenceComboBox.clear()
-                self.form.turbulenceComboBox.addItems(RANS_MODELS)
-                ti = CfdTools.indexOrDefault(RANS_MODELS, self.obj.TurbulenceModel, 0)
+                models = ["kEpsilon"] if drift else RANS_MODELS
+                self.form.turbulenceComboBox.addItems(models)
+                ti = CfdTools.indexOrDefault(models, self.obj.TurbulenceModel, 0)
                 self.form.turbulenceComboBox.setCurrentIndex(ti)
                 self.form.turbulenceModelFrame.setVisible(True)
             #DES
@@ -237,9 +345,35 @@ class TaskPanelCfdPhysicsSelection:
             self.form.turbulenceFrame.setVisible(False)
             self.form.turbulenceModelFrame.setVisible(False)
 
+        if preset:
+            for control in (form.radioButtonSinglePhase, form.radioButtonFreeSurface,
+                            form.radioButtonMultiRegion, form.radioButtonDriftFlux):
+                control.setEnabled(control.isChecked())
+            if preset.time:
+                form.radioButtonSteady.setEnabled(preset.time == 'Steady')
+                form.radioButtonTransient.setEnabled(preset.time == 'Transient')
+            for control in (form.checkBoxIsothermal, form.checkBoxHighMach,
+                            form.checkBoxReacting, form.srfCheckBox):
+                control.setEnabled(False)
+            if name == 'MPPICFoam':
+                form.viscousCheckBox.setEnabled(False)
+                form.radioButtonRANS.setEnabled(False)
+                form.radioButtonDES.setEnabled(False)
+                form.radioButtonLES.setEnabled(False)
+
     def accept(self):
+        choice = self.form.solverComboBox.currentData()
+        analysis = CfdTools.getParentAnalysisObject(self.obj)
         doc = FreeCADGui.getDocument(self.obj.Document)
         doc.resetEdit()
+        storeIfChanged(self.obj, 'SolverChoice', choice)
+        if analysis and choice != 'Automatic':
+            particles = CfdMppic.getMppicObject(analysis)
+            if choice == 'MPPICFoam' and particles is None:
+                particles = CfdMppic.makeCfdMppic(analysis)
+            target = particles if particles is not None else CfdTools.getSolver(analysis)
+            if hasattr(target, 'MppicEnabled'):
+                storeIfChanged(target, 'MppicEnabled', choice == 'MPPICFoam')
 
         if self.form.radioButtonSteady.isChecked():
             storeIfChanged(self.obj, 'Time', 'Steady')
@@ -248,6 +382,25 @@ class TaskPanelCfdPhysicsSelection:
 
         if self.form.radioButtonSinglePhase.isChecked():
             storeIfChanged(self.obj, 'Phase', 'Single')
+        elif self.form.radioButtonDriftFlux.isChecked():
+            storeIfChanged(self.obj, 'Phase', 'DriftFlux')
+            if choice == 'incompressibleDriftFlux' and self.form.radioButtonSteady.isChecked():
+                storeIfChanged(self.obj, 'DriftSteadyMethod', self.form.driftSteadyMethod.currentText())
+            storeIfChanged(self.obj, 'DriftSpeed', self.form.driftSpeed.value())
+            model = self.form.settlingModel.currentText() if choice == 'incompressibleDriftFlux' else 'Simple'
+            green = choice == 'incompressibleDriftFlux' and self.form.greenPacking.isChecked()
+            storeIfChanged(self.obj, 'DriftGreen', green)
+            if green:
+                storeIfChanged(self.obj, 'DriftGelFraction', self.form.gelFraction.value())
+                storeIfChanged(self.obj, 'DriftSigma0', self.form.sigma0.value())
+                storeIfChanged(self.obj, 'DriftGreenExponent', self.form.greenExponent.value())
+            storeIfChanged(self.obj, 'DriftSettlingModel', model)
+            if choice == 'incompressibleDriftFlux':
+                storeIfChanged(self.obj, 'DriftPackingFraction', self.form.packingFraction.value())
+            if model == 'MichaelsBolger':
+                storeIfChanged(self.obj, 'DriftPackingExponent', self.form.packingExponent.value())
+            else:
+                storeIfChanged(self.obj, 'DriftExponent', self.form.driftExponent.value())
         elif self.form.radioButtonFreeSurface.isChecked():
             storeIfChanged(self.obj, 'Phase', 'FreeSurface')
         elif self.form.radioButtonMultiRegion.isChecked():

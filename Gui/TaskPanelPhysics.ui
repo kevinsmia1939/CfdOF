@@ -15,6 +15,24 @@
   </property>
   <layout class="QGridLayout" name="gridLayout">
    <item row="0" column="0">
+    <layout class="QFormLayout" name="solverLayout">
+     <item row="0" column="0">
+      <widget class="QLabel" name="solverLabel">
+       <property name="text"><string>Solver</string></property>
+       <property name="buddy"><cstring>solverComboBox</cstring></property>
+      </widget>
+     </item>
+     <item row="0" column="1">
+      <widget class="QComboBox" name="solverComboBox"/>
+     </item>
+     <item row="1" column="0" colspan="2">
+      <widget class="QLabel" name="solverHint">
+       <property name="wordWrap"><bool>true</bool></property>
+      </widget>
+     </item>
+    </layout>
+   </item>
+   <item row="1" column="0">
     <widget class="QFrame" name="TimeFrame">
      <property name="sizePolicy">
       <sizepolicy hsizetype="Preferred" vsizetype="Minimum">
@@ -74,7 +92,7 @@
      </layout>
     </widget>
    </item>
-   <item row="7" column="0">
+   <item row="8" column="0">
     <widget class="QFrame" name="srfFrame">
      <property name="maximumSize">
       <size>
@@ -283,7 +301,7 @@
      </layout>
     </widget>
    </item>
-   <item row="1" column="0">
+   <item row="2" column="0">
     <widget class="QFrame" name="FlowFrame">
      <property name="sizePolicy">
       <sizepolicy hsizetype="Preferred" vsizetype="Minimum">
@@ -389,7 +407,7 @@
         <property name="frameShadow">
          <enum>QFrame::Raised</enum>
         </property>
-        <layout class="QHBoxLayout" name="horizontalLayout">
+        <layout class="QVBoxLayout" name="horizontalLayout">
          <property name="leftMargin">
           <number>0</number>
          </property>
@@ -429,6 +447,94 @@
           </widget>
          </item>
          <item>
+          <widget class="QRadioButton" name="radioButtonDriftFlux">
+           <property name="text"><string>Multiphase - drift flux</string></property>
+          </widget>
+         </item>
+         <item>
+          <widget class="QWidget" name="driftSettings" native="true">
+           <layout class="QFormLayout" name="driftLayout">
+            <item row="7" column="0" colspan="2"><widget class="QCheckBox" name="greenPacking">
+             <property name="text"><string>Green packing dispersion</string></property>
+             <property name="toolTip"><string>Resists further concentration above the gel fraction. Calibrate these example coefficients against measured bed behaviour.</string></property>
+            </widget></item>
+            <item row="8" column="0"><widget class="QLabel" name="gelFractionLabel">
+             <property name="text"><string>Gel fraction</string></property>
+            </widget></item>
+            <item row="8" column="1"><widget class="QDoubleSpinBox" name="gelFraction">
+             <property name="decimals"><number>6</number></property>
+             <property name="minimum"><double>0.000001</double></property>
+             <property name="maximum"><double>0.999999</double></property>
+             <property name="singleStep"><double>0.01</double></property>
+            </widget></item>
+            <item row="9" column="0"><widget class="QLabel" name="sigma0Label">
+             <property name="text"><string>Stress scale σ₀ (m²/s²)</string></property>
+            </widget></item>
+            <item row="9" column="1"><widget class="QDoubleSpinBox" name="sigma0">
+             <property name="decimals"><number>6</number></property>
+             <property name="minimum"><double>0.000001</double></property>
+             <property name="maximum"><double>10000</double></property>
+             <property name="singleStep"><double>0.001</double></property>
+            </widget></item>
+            <item row="10" column="0"><widget class="QLabel" name="greenExponentLabel">
+             <property name="text"><string>Stress exponent n</string></property>
+            </widget></item>
+            <item row="10" column="1"><widget class="QDoubleSpinBox" name="greenExponent">
+             <property name="decimals"><number>6</number></property>
+             <property name="minimum"><double>1</double></property>
+             <property name="maximum"><double>1000</double></property>
+             <property name="singleStep"><double>1</double></property>
+            </widget></item>
+            <item row="4" column="0"><widget class="QLabel" name="settlingModelLabel">
+             <property name="text"><string>Settling model</string></property>
+            </widget></item>
+            <item row="4" column="1"><widget class="QComboBox" name="settlingModel"/></item>
+            <item row="5" column="0"><widget class="QLabel" name="packingLabel">
+             <property name="text"><string>Maximum solids fraction</string></property>
+            </widget></item>
+            <item row="5" column="1"><widget class="QDoubleSpinBox" name="packingFraction">
+             <property name="decimals"><number>6</number></property>
+             <property name="minimum"><double>0.000001</double></property>
+             <property name="maximum"><double>0.999999</double></property>
+             <property name="singleStep"><double>0.01</double></property>
+             <property name="toolTip"><string>Enter a fraction, e.g. 0.60 for 60% by volume. CfdOF warns above this value. Michaels–Bolger also stops settling at this fraction.</string></property>
+            </widget></item>
+            <item row="6" column="0"><widget class="QLabel" name="packingExponentLabel">
+             <property name="text"><string>Settling exponent a1</string></property>
+            </widget></item>
+            <item row="6" column="1"><widget class="QDoubleSpinBox" name="packingExponent">
+             <property name="decimals"><number>6</number></property>
+             <property name="minimum"><double>0.000001</double></property>
+             <property name="maximum"><double>10000</double></property>
+             <property name="singleStep"><double>0.1</double></property>
+            </widget></item>
+            <item row="11" column="0" colspan="2"><widget class="QLabel" name="packingHelp">
+             <property name="wordWrap"><bool>true</bool></property>
+            </widget></item>
+            <item row="3" column="0"><widget class="QLabel" name="driftMethodLabel">
+             <property name="text"><string>Steady method</string></property>
+            </widget></item>
+            <item row="3" column="1"><widget class="QComboBox" name="driftSteadyMethod"/></item>
+            <item row="0" column="0" colspan="2"><widget class="QLabel" name="driftHelp">
+             <property name="wordWrap"><bool>true</bool></property>
+             <property name="text"><string>First fluid is dispersed, second is the carrier. Use a negative speed for rising particles.</string></property>
+            </widget></item>
+            <item row="1" column="0"><widget class="QLabel" name="speedLabel"><property name="text"><string>Settling speed (m/s)</string></property></widget></item>
+            <item row="1" column="1"><widget class="QDoubleSpinBox" name="driftSpeed">
+             <property name="decimals"><number>9</number></property>
+             <property name="minimum"><double>-1000</double></property>
+             <property name="maximum"><double>1000</double></property>
+             <property name="singleStep"><double>0.001</double></property>
+            </widget></item>
+            <item row="2" column="0"><widget class="QLabel" name="exponentLabel"><property name="text"><string>Settling exponent a</string></property></widget></item>
+            <item row="2" column="1"><widget class="QDoubleSpinBox" name="driftExponent">
+             <property name="decimals"><number>6</number></property>
+             <property name="maximum"><double>1000000</double></property>
+            </widget></item>
+           </layout>
+          </widget>
+         </item>
+         <item>
           <widget class="QRadioButton" name="radioButtonMultiRegion">
            <property name="sizePolicy">
             <sizepolicy hsizetype="MinimumExpanding" vsizetype="Fixed">
@@ -463,7 +569,7 @@
      </layout>
     </widget>
    </item>
-   <item row="8" column="0">
+   <item row="9" column="0">
     <spacer name="verticalSpacer">
      <property name="orientation">
       <enum>Qt::Vertical</enum>
@@ -476,7 +582,7 @@
      </property>
     </spacer>
    </item>
-   <item row="2" column="0">
+   <item row="3" column="0">
     <widget class="QFrame" name="turbulenceFrame">
      <property name="sizePolicy">
       <sizepolicy hsizetype="Preferred" vsizetype="Minimum">
@@ -616,7 +722,7 @@
      </layout>
     </widget>
    </item>
-   <item row="3" column="0">
+   <item row="4" column="0">
     <widget class="QFrame" name="gravityFrame">
      <property name="sizePolicy">
       <sizepolicy hsizetype="Preferred" vsizetype="Preferred">

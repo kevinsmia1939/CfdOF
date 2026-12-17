@@ -159,6 +159,281 @@ def makeChtBoundaryTestCase():
     return analysis
 
 
+class SolverSelectionTest(unittest.TestCase):
+    def test_packing_warning(self):
+        from types import SimpleNamespace
+        from CfdOF.Solve.TaskPanelCfdSolverControl import TaskPanelCfdSolverControl
+        labels, warnings = [], []
+        label = SimpleNamespace(setText=labels.append, show=lambda: None)
+        job = SimpleNamespace(solver_runner=SimpleNamespace(processOutput=lambda lines: None),
+                              driftLimit=0.6, pendingPeak=None, driftWarningShown=False,
+                              form=SimpleNamespace(driftPeak=label),
+                              consoleMessage=lambda msg, colour: warnings.append(msg))
+        output = TaskPanelCfdSolverControl.gotOutputLines
+        prefix = "Phase-1 volume fraction = 0.2  Min(alpha.sand) = 0  Max(alpha.sand) = "
+        output(job, prefix + "0.75\n")
+        output(job, prefix + "0.50\nExecutionTime = 1 s\n")
+        self.assertIn('50.00%', labels[-1])
+        self.assertFalse(warnings)
+        output(job, (prefix + "0.61\nExecutionTime = 2 s\n") * 2)
+        self.assertEqual(len(warnings), 1)
+
+    def test_foundation_modules(self):
+        from pathlib import Path
+        from CfdOF.Solve.SolverSelection import installationIssue
+        with tempfile.TemporaryDirectory() as root:
+            platform = Path(root) / 'platforms' / 'test'
+            (platform / 'bin').mkdir(parents=True)
+            (platform / 'lib').mkdir()
+            for exe in ('blockMesh', 'foamRun'):
+                (platform / 'bin' / exe).touch()
+            self.assertTrue(installationIssue('incompressibleDriftFlux', root))
+            for suffix in ('.so', 'Solver.so'):
+                module = platform / 'lib' / ('libincompressibleDriftFlux' + suffix)
+                module.touch()
+                self.assertFalse(installationIssue('incompressibleDriftFlux', root))
+                module.unlink()
+
+    def test_controls_and_particles(self):
+        from CfdOF.Solve import CfdMppic
+        from CfdOF.Solve.TaskPanelCfdPhysicsSelection import TaskPanelCfdPhysicsSelection
+        doc = FreeCAD.newDocument('SolverSelectionTest')
+        self.addCleanup(FreeCAD.closeDocument, doc.Name)
+        analysis = CfdAnalysis.makeCfdAnalysis('CfdAnalysis')
+        model = CfdPhysicsSelection.makeCfdPhysicsSelection()
+        analysis.addObject(model)
+        analysis.addObject(CfdSolverFoam.makeCfdSolverFoam())
+        self.assertEqual(model.SolverChoice, 'Automatic')
+        panel = TaskPanelCfdPhysicsSelection(model)
+        self.addCleanup(panel.closing)
+        form = panel.form
+        combo = form.solverComboBox
+        combo.setCurrentIndex(combo.findData('MPPICFoam'))
+        self.assertTrue(form.radioButtonSinglePhase.isChecked())
+        self.assertTrue(form.radioButtonLaminar.isChecked())
+        self.assertFalse(form.radioButtonRANS.isEnabled())
+        self.assertFalse(form.radioButtonSteady.isEnabled())
+        self.assertIsNone(CfdMppic.getMppicObject(analysis))
+        panel.accept()
+        particles = CfdMppic.getMppicObject(analysis)
+        self.assertTrue(particles.MppicEnabled)
+        panel = TaskPanelCfdPhysicsSelection(model)
+        self.addCleanup(panel.closing)
+        form = panel.form
+        combo = form.solverComboBox
+        self.assertEqual(combo.currentData(), 'MPPICFoam')
+        combo.setCurrentIndex(combo.findData('incompressibleDriftFlux'))
+        self.assertEqual(combo.currentText(), 'incompressibleDriftFlux (Foundation)')
+        self.assertTrue(form.radioButtonDriftFlux.isChecked())
+        self.assertFalse(form.radioButtonSinglePhase.isEnabled())
+        self.assertTrue(form.radioButtonRANS.isEnabled())
+        self.assertTrue(form.radioButtonSteady.isEnabled())
+        form.radioButtonSteady.click()
+        self.assertTrue(form.radioButtonDriftFlux.isChecked())
+        self.assertFalse(form.driftSteadyMethod.isHidden())
+        self.assertEqual(form.driftSteadyMethod.currentText(), 'SIMPLE')
+        self.assertEqual(form.settlingModel.currentText(), 'Simple')
+        self.assertFalse(form.greenPacking.isChecked())
+        self.assertFalse(form.packingFraction.isHidden())
+        form.greenPacking.setChecked(True)
+        self.assertFalse(form.gelFraction.isHidden())
+        form.settlingModel.setCurrentIndex(form.settlingModel.findText('MichaelsBolger'))
+        self.assertFalse(form.packingFraction.isHidden())
+        self.assertTrue(form.driftExponent.isHidden())
+        combo.setCurrentIndex(combo.findData('driftFluxFoam'))
+        self.assertTrue(form.greenPacking.isHidden())
+        self.assertTrue(form.packingFraction.isHidden())
+        self.assertTrue(form.radioButtonTransient.isChecked())
+        self.assertFalse(form.radioButtonSteady.isEnabled())
+        self.assertTrue(form.driftSteadyMethod.isHidden())
+        panel.accept()
+        self.assertFalse(particles.MppicEnabled)
+        self.assertEqual(model.Phase, 'DriftFlux')
+        self.assertEqual(model.Time, 'Transient')
+        combo.setCurrentIndex(combo.findData('Automatic'))
+        self.assertTrue(form.radioButtonSteady.isEnabled())
+        self.assertTrue(form.radioButtonSinglePhase.isEnabled())
+
+
+class DriftFluxTest(unittest.TestCase):
+    def setUp(self):
+        from types import SimpleNamespace
+        writer = CfdCaseWriterFoam.CfdCaseWriterFoam.__new__(CfdCaseWriterFoam.CfdCaseWriterFoam)
+        writer.solver_obj = SimpleNamespace(ReactingGuiFields=False)
+        writer.physics_model = SimpleNamespace(Phase='DriftFlux', Flow='Isothermal', Time='Transient',
+                                               Turbulence='Laminar')
+        writer.material_objs = [object(), object()]
+        writer.mesh_obj = SimpleNamespace(Group=[])
+        writer.dynamic_mesh_refinement_obj = None
+        writer.settings = dict(solver=dict(Parallel=False),
+                               physics=dict(gx=0, gy=3, gz=-4, DriftSpeed=-0.01, DriftExponent=4))
+        self.writer = writer
+
+    def test_explicit_solver(self):
+        self.writer.physics_model.SolverChoice = 'incompressibleDriftFlux'
+        self.assertEqual(self.writer.getSolverName(), 'driftFluxFoam')
+        self.writer.physics_model.SolverChoice = 'interFoam'
+        with self.assertRaisesRegex(ValueError, 'conflicts'):
+            self.writer.getSolverName()
+
+    def test_steady_drift_methods(self):
+        model = self.writer.physics_model
+        model.Time = 'Steady'
+        model.SolverChoice = 'driftFluxFoam'
+        with self.assertRaisesRegex(ValueError, 'Foundation'):
+            self.writer.getSolverName()
+        model.SolverChoice = 'incompressibleDriftFlux'
+        model.DriftSteadyMethod = 'SIMPLE'
+        solver = self.writer.settings['solver']
+        solver.update(MaxIterations=100, SteadyWriteInterval=20, DriftAlphaStep=0.002)
+        self.writer.processSolverSettings()
+        self.assertEqual(self.writer.settings['physics']['Time'], 'SteadyDrift')
+        self.assertAlmostEqual(solver['DriftEnd'], 0.2)
+        model.DriftSteadyMethod = 'Local time stepping'
+        solver.update(PseudoMaxDeltaT=0.001, PseudoMaxCo=0.5)
+        self.writer.processSolverSettings()
+        self.assertEqual(self.writer.settings['physics']['Time'], 'PseudoSteady')
+        self.assertEqual(model.Time, 'Steady')
+        solver['PseudoMaxCo'] = 0
+        with self.assertRaisesRegex(ValueError, 'PseudoMaxCo'):
+            self.writer.processSolverSettings()
+
+    def test_packing_models(self):
+        self.writer.physics_model.SolverChoice = 'incompressibleDriftFlux'
+        physics = self.writer.settings['physics']
+        physics.update(DriftSettlingModel='MichaelsBolger', DriftPackingFraction=0.6,
+                       DriftPackingExponent=2, DriftGreen=True, DriftGelFraction=0.5,
+                       DriftSigma0=0.003, DriftGreenExponent=16)
+        self.writer.processSolverSettings()
+        for key, invalid in [('DriftPackingFraction', 1), ('DriftPackingExponent', 0),
+                             ('DriftGelFraction', 0.65), ('DriftSigma0', -1),
+                             ('DriftGreenExponent', float('nan'))]:
+            with self.subTest(key=key):
+                old = physics[key]
+                physics[key] = invalid
+                with self.assertRaises(ValueError):
+                    self.writer.processSolverSettings()
+                physics[key] = old
+        self.writer.physics_model.SolverChoice = 'driftFluxFoam'
+        self.writer.processSolverSettings()
+        self.assertFalse(physics['DriftGreen'])
+        self.assertEqual(physics['DriftSettlingModel'], 'Simple')
+
+    def test_signed_drift(self):
+        self.writer.processSolverSettings()
+        settings = self.writer.settings
+        self.assertEqual(settings['solver']['SolverName'], 'driftFluxFoam')
+        self.assertAlmostEqual(settings['physics']['DriftVc'], -0.002)
+        vector = list(map(float, settings['physics']['DriftV0'].split()))
+        self.assertEqual(vector, [0, -0.006, 0.008])
+
+    def test_zero_gravity(self):
+        physics = self.writer.settings['physics']
+        physics.update(gy=0, gz=0)
+        with self.assertRaisesRegex(ValueError, 'gravity'):
+            self.writer.processSolverSettings()
+        physics['DriftSpeed'] = 0
+        self.writer.processSolverSettings()
+        self.assertEqual(physics['DriftVc'], 0)
+
+    def test_two_fluids(self):
+        self.writer.material_objs.pop()
+        with self.assertRaisesRegex(ValueError, 'two fluids'):
+            self.writer.getSolverName()
+
+
+class InitialFillTest(unittest.TestCase):
+    def test_fill_by_volume(self):
+        from CfdOF.Solve.InitialFill import fractions
+        # Both coplanar cells share the remaining 60 mL.
+        alpha = fractions([1, 0, 1, 2], [40e-6, 40e-6, 80e-6, 90e-6], 100, False)
+        for actual, expected in zip(alpha, [0.5, 1, 0.5, 0]):
+            self.assertAlmostEqual(actual, expected)
+
+    def test_percentage_uses_volume(self):
+        from CfdOF.Solve.InitialFill import fractions
+        self.assertEqual(list(fractions([0, 1, 2], [1, 3, 1], 50, True)), [1, .5, 0])
+        for amount in (0, 100):
+            self.assertEqual(list(fractions([0, 1], [1, 2], amount, True)), [amount / 100] * 2)
+        with self.assertRaises(ValueError):
+            fractions([0], [1e-6], 100, False)
+
+    def test_direction(self):
+        from CfdOF.Solve.InitialFill import upward, DIRECTIONS
+        self.assertEqual(upward(DIRECTIONS[0], [0, -9.81, 0]), [0, 1, 0])
+        self.assertEqual(upward('-Z', [0, 0, 0]), [0, 0, -1])
+        with self.assertRaises(ValueError):
+            upward(DIRECTIONS[0], [0, 0, 0])
+
+
+class RotorDiskTest(unittest.TestCase):
+    def setUp(self):
+        from CfdOF.Solve import CfdRotorDisk
+        self.values = {k: default for k, _, default in CfdRotorDisk.FIELDS}
+
+    def test_annular_zone_and_signed_speed(self):
+        from CfdOF.Solve.RotorDisk import dictionaries
+        self.values.update(Centre=(10, 0, 0), Axis=(2, 0, 0), RPM=-500)
+        actions, source = dictionaries('RotorDisk001', self.values, 998)
+        self.assertIn('p1 (0.015 0 0);', actions)
+        self.assertIn('p2 (0.005 0 0);', actions)
+        self.assertIn('action delete;', actions)
+        self.assertIn('radius 0.01;', actions)
+        self.assertIn('name RotorDisk001Zone;', actions)
+        for entry in ('type rotorDisk;', 'cellZone RotorDisk001Zone;', 'rpm 500;',
+                      'rhoRef 998;', 'refDirection (0 1 0);', 'trimModel fixedTrim;'):
+            self.assertIn(entry, source)
+
+    def test_rotor_profiles(self):
+        from CfdOF.Solve import RotorDisk
+        self.values.update(RotorDisk.geometry('Four-blade hydrofoil', 90))
+        self.assertAlmostEqual(self.values['TipChord'], 6.3)
+        for profile in RotorDisk.NACA:
+            for re in RotorDisk.REYNOLDS:
+                self.values.update(BladeProfile=profile, ProfileReynolds=re)
+                table = RotorDisk.coefficients(self.values)
+                self.assertEqual((table[0][0], table[-1][0]), (-180, 180))
+                self.assertIn('nBlades 4;', RotorDisk.dictionaries('Rotor', self.values, 1000)[1])
+        self.values.update(BladeProfile='Custom coefficient table', CoefficientTable='0,0.1,-1\n30,0.2,-1')
+        self.assertEqual(RotorDisk.pump_sign(self.values), 1)
+        for text in ('0,0,1', '0,0,0\n0,0,1', '-5,-1,1\n5,0,1', '0,0,nan\n10,0,1'):
+            with self.assertRaises(ValueError):
+                RotorDisk.parse_table(text)
+
+    def test_mppic_rotor_carrier(self):
+        from types import SimpleNamespace
+        from CfdOF.Solve import CfdRotorDisk
+        rotor = SimpleNamespace(Name='RotorDisk', Enabled=True, Proxy=CfdRotorDisk.CfdRotorDisk,
+                                ImpellerType='Custom', BladeProfile='Flat plate', ProfileReynolds='100000',
+                                CoefficientTable='', **self.values)
+        writer = CfdCaseWriterFoam.CfdCaseWriterFoam.__new__(CfdCaseWriterFoam.CfdCaseWriterFoam)
+        writer.analysis_obj = SimpleNamespace(Group=[rotor])
+        writer.dynamic_mesh_refinement_obj = None
+        writer.settings = dict(solver={'SolverName': 'MPPICFoam'}, MovingMeshRegionsPresent=False,
+                               fluidProperties=[{'Density': 998}], mppicCarrierForce=False)
+        writer.processRotorDisks()
+        self.assertTrue(writer.settings['mppicCarrierForce'])
+        self.assertIn('fields (U.carrier);', writer.settings['rotorSources'])
+        self.assertIn('U U.carrier;', writer.settings['rotorSources'])
+        for solver in ('driftFluxFoam', 'interFoam'):
+            writer.settings['solver']['SolverName'] = solver
+            writer.settings['fluidProperties'] = [{'Density': 2650}, {'Density': 998}]
+            writer.processRotorDisks()
+            source = writer.settings['rotorSources']
+            self.assertIn('fields (U);', source)
+            self.assertNotIn('rhoRef', source)
+        writer.settings['MovingMeshRegionsPresent'] = True
+        with self.assertRaises(ValueError):
+            writer.processRotorDisks()
+
+    def test_invalid_disk(self):
+        from CfdOF.Solve.RotorDisk import dictionaries
+        for key, value in [('Axis', (0, 0, 0)), ('HubRadius', 45), ('Thickness', 0),
+                           ('RPM', float('nan')), ('BladeCount', 0), ('TipEffect', 1.1)]:
+            with self.subTest(key=key), self.assertRaises(ValueError):
+                dictionaries('RotorDisk', dict(self.values, **{key: value}), 998)
+
+
 class SteadyChtTemplateTest(unittest.TestCase):
     def setUp(self):
         from CfdOF.TemplateBuilder import TemplateBuilder

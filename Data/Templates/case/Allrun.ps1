@@ -28,6 +28,14 @@ function runParallel([int]$NumProcs, [string]$cmd)
 # Set piping to file to ascii
 $PSDefaultParameterValues['Out-File:Encoding'] = 'ascii'
 
+%{%(physics/Time%)
+%:PseudoSteady SteadyDrift
+if (!(Get-Command -ErrorAction SilentlyContinue foamRun))
+{
+    throw "Steady drift flux requires Foundation foamRun with incompressibleDriftFlux."
+}
+%}
+
 %{%(sineMeanVelocityForcePresent%)
 %:True
 if ( !$Env:FOAM_API -and $Env:WM_PROJECT_VERSION -notlike "v*" )
@@ -197,6 +205,14 @@ else
 }
 
 %}
+%{%(rotorDisksPresent%)
+%:True
+runCommand topoSet -dict system/topoSetRotorDisksDict
+%}
+%{%(automaticFill%)
+%:True
+runCommand python system/initialFill.py
+%}
 %{%(initialisationZonesPresent%)
 %:True
 # Set internal fields according to setFieldsDict
@@ -232,7 +248,7 @@ runCommand changeDictionary
 %{%(initialValues/PotentialFlow%)
 %:True
 %{%(solver/SolverName%)
-%:buoyantSimpleFoam buoyantPimpleFoam interFoam multiphaseInterFoam
+%:buoyantSimpleFoam buoyantPimpleFoam interFoam multiphaseInterFoam driftFluxFoam
 $PNAME = "p_rgh"
 %:default
 $PNAME = "p"
@@ -301,7 +317,7 @@ runParallel $NPROC potentialFoam -initialiseUBCs -pName $PNAME
 %}
 %}
 %{%(solver/SolverName%)
-%:buoyantSimpleFoam buoyantPimpleFoam interFoam multiphaseInterFoam
+%:buoyantSimpleFoam buoyantPimpleFoam interFoam multiphaseInterFoam driftFluxFoam
 # Remove phi with wrong units
 rm -ErrorAction SilentlyContinue processor*/0/phi
 %}
@@ -318,6 +334,8 @@ if( (Get-Command -ErrorAction SilentlyContinue foamRun) )
     runParallel $NPROC foamRun -solver fluid
 %:interFoam
     runParallel $NPROC foamRun -solver incompressibleVoF
+%:driftFluxFoam
+    runParallel $NPROC foamRun -solver incompressibleDriftFlux
 %:multiphaseInterFoam
     runParallel $NPROC foamRun -solver incompressibleMultiphaseVoF
 %:default
@@ -360,7 +378,7 @@ runCommand potentialFoam -initialiseUBCs -pName $PNAME
 %}
 %}
 %{%(solver/SolverName%)
-%:buoyantSimpleFoam buoyantPimpleFoam interFoam multiphaseInterFoam
+%:buoyantSimpleFoam buoyantPimpleFoam interFoam multiphaseInterFoam driftFluxFoam
 # Remove phi with wrong units
 rm -ErrorAction SilentlyContinue 0/phi
 %}
@@ -377,6 +395,8 @@ if( (Get-Command foamRun) )
     runCommand foamRun -solver fluid
 %:interFoam
     runCommand foamRun -solver incompressibleVoF
+%:driftFluxFoam
+    runCommand foamRun -solver incompressibleDriftFlux
 %:multiphaseInterFoam
     runCommand foamRun -solver incompressibleMultiphaseVoF
 %:default

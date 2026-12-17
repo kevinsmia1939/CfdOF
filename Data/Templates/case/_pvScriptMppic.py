@@ -101,6 +101,7 @@ def main():
         view.CameraParallelScale = 0.69 * size
     SetActiveSource(carrier)
     Render(view)
+    return reader, carrier, view
 
 
-main()
+pfoam, cleantoGrid1, renderView1 = main()

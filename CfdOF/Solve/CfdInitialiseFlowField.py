@@ -35,7 +35,7 @@ if FreeCAD.GuiUp:
     import FreeCADGui
 from CfdOF import CfdTools
 from CfdOF.CfdTools import addObjectProperty
-from CfdOF.Solve import TaskPanelCfdInitialiseInternalFlowField
+from CfdOF.Solve import InitialFill, TaskPanelCfdInitialiseInternalFlowField
 
 QT_TRANSLATE_NOOP = FreeCAD.Qt.QT_TRANSLATE_NOOP
 
@@ -235,6 +235,13 @@ class CfdInitialVariables:
             QT_TRANSLATE_NOOP("App::Property", "Turbulent viscosity"),
         )
 
+        for name, default, kind, description in (
+                ('FillMethod', InitialFill.METHODS, 'Enumeration', 'Two-phase initialisation method'),
+                ('FillFluid', '', 'String', 'Internal name of the fluid filling the lower region'),
+                ('FillVolumeML', 100., 'Float', 'Volume to fill in mL'),
+                ('FillPercentage', 50., 'Float', 'Percentage of meshed fluid volume to fill'),
+                ('FillDirection', InitialFill.DIRECTIONS, 'Enumeration', 'Direction from bottom to top')):
+            addObjectProperty(obj, name, default, 'App::Property' + kind, 'Volume Fraction', description)
         addObjectProperty(
             obj,
             "VolumeFractions",

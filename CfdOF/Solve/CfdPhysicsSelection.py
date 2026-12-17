@@ -35,6 +35,7 @@ import FreeCAD
 if FreeCAD.GuiUp:
     import FreeCADGui
 from CfdOF import CfdTools
+from CfdOF.Solve.SolverSelection import PRESETS
 from CfdOF.CfdTools import addObjectProperty
 
 QT_TRANSLATE_NOOP = FreeCAD.Qt.QT_TRANSLATE_NOOP
@@ -110,6 +111,10 @@ class CfdPhysicsModel:
         #  'Part::PropertyGeometryList', 'Part::PropertyShapeHistory', 'Part::PropertyFilletEdges',
         #  'Fem::PropertyFemMesh', 'Fem::PropertyPostDataObject']
 
+        addObjectProperty(obj, "SolverChoice", list(PRESETS), "App::PropertyEnumeration",
+                          "Physics modelling", "Solver selected in the physics panel")
+        obj.setEditorMode("SolverChoice", 1)
+
         if addObjectProperty(
             obj,
             "Time",
@@ -147,7 +152,7 @@ class CfdPhysicsModel:
         if addObjectProperty(
             obj,
             "Phase",
-            ["Single", "FreeSurface", "MultiRegion"],
+            ["Single", "FreeSurface", "MultiRegion", "DriftFlux"],
             "App::PropertyEnumeration",
             "Physics modelling",
             QT_TRANSLATE_NOOP("App::Property", "Type of phases present"),
@@ -188,6 +193,27 @@ class CfdPhysicsModel:
         ):
             obj.TurbulenceModel = "kOmegaSST"
 
+        addObjectProperty(obj, "DriftSteadyMethod", ["SIMPLE", "Local time stepping"],
+                          "App::PropertyEnumeration", "Drift flux", "Foundation steady solution method")
+        addObjectProperty(obj, "DriftSettlingModel", ["Simple", "MichaelsBolger"],
+                          "App::PropertyEnumeration", "Drift flux", "Foundation relative velocity model")
+        addObjectProperty(obj, "DriftPackingFraction", 0.60, "App::PropertyFloat", "Drift flux",
+                          "Maximum dispersed volume fraction for warnings and the Michaels-Bolger settling cutoff")
+        addObjectProperty(obj, "DriftPackingExponent", 2.0, "App::PropertyFloat", "Drift flux",
+                          "Michaels-Bolger exponent on the remaining packing capacity")
+        addObjectProperty(obj, "DriftGreen", False, "App::PropertyBool", "Drift flux",
+                          "Enable Foundation Green packing dispersion")
+        addObjectProperty(obj, "DriftGelFraction", 0.5, "App::PropertyFloat", "Drift flux",
+                          "Volume fraction above which packing dispersion activates")
+        addObjectProperty(obj, "DriftSigma0", 0.003, "App::PropertyFloat", "Drift flux",
+                          "Green compressive stress scale divided by density (m²/s²)")
+        addObjectProperty(obj, "DriftGreenExponent", 16.0, "App::PropertyFloat", "Drift flux",
+                          "Green compressive stress exponent")
+        addObjectProperty(obj, "DriftSpeed", 0.001, "App::PropertyFloat", "Drift flux",
+                          "Dilute settling speed in m/s (negative for rising particles)")
+        addObjectProperty(obj, "DriftExponent", 4.0, "App::PropertyFloat", "Drift flux",
+                          "Hindered settling exponent a in 10^(-a alpha)")
+
         # Gravity
         addObjectProperty(
             obj,
@@ -200,7 +226,7 @@ class CfdPhysicsModel:
         addObjectProperty(
             obj,
             "gy",
-            "-9.81 m/s^2",
+            "0 m/s^2",
             "App::PropertyAcceleration",
             "Physics modelling",
             QT_TRANSLATE_NOOP("App::Property", "Gravitational acceleration vector (y component)"),
@@ -208,7 +234,7 @@ class CfdPhysicsModel:
         addObjectProperty(
             obj,
             "gz",
-            "0 m/s^2",
+            "-9.81 m/s^2",
             "App::PropertyAcceleration",
             "Physics modelling",
             QT_TRANSLATE_NOOP("App::Property", "Gravitational acceleration vector (z component)"),

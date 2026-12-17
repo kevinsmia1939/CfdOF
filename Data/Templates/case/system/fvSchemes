@@ -119,7 +119,7 @@ divSchemes
 %}
 }
 
-%:Transient
+%:Transient PseudoSteady SteadyDrift
 ddtSchemes
 {
 %{%(physics/Turbulence%)
@@ -137,7 +137,16 @@ ddtSchemes
 %:hisa
     default         dualTime rPseudoDeltaT Euler;
 %:default
+%{%(physics/Time%)
+%:SteadyDrift
+    default         steadyState;
+    ddt(alpha)      Euler;
+    ddt(alpha.%(fluidProperties/0/Name%)) Euler;
+%:PseudoSteady
+    default         localEuler;
+%:default
     default         Euler;
+%}
 %}
 %}
 }
@@ -158,6 +167,14 @@ divSchemes
 %}
     div((nuEff*dev2(T(grad(U))))) Gauss linear;
     div(div(phi,U)) Gauss linear;
+%:driftFluxFoam
+    div(rhoPhi,U)   Gauss linearUpwind grad(U);
+    div(tauDm)      Gauss linear;
+    div(rhoPhi,k)   Gauss upwind;
+    div(rhoPhi,epsilon) Gauss upwind;
+    div(phi,alpha)  Gauss vanLeer;
+    div(phirb,alpha) Gauss upwind;
+    div(((rho*nuEff)*dev2(T(grad(U))))) Gauss linear;
 %:interFoam multiphaseInterFoam
     div(rhoPhi,U)   Gauss linearUpwind grad(U);
     #include "alphaDivScheme"

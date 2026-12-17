@@ -1,0 +1,81 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="2634" viewBox="0 0 360 878">
+ <rect width="360" height="878" rx="10" fill="#f7fafc"/>
+ <g font-family="DejaVu Sans" font-size="14" fill="#193348">
+  <g font-weight="bold" font-size="15">
+   <text x="15" y="25">Rotor · top view</text>
+   <text x="15" y="360">Blade sections</text>
+   <text x="15" y="618">Disk · side view</text>
+  </g>
+  <text x="340" y="25" text-anchor="end" fill="#486477">3 blades</text>
+  <!-- Swept diameter and hub -->
+  <g stroke="#486477" fill="none">
+   <path d="M49 172V55 M261 172V55 M49 61H261"/>
+   <path fill="#486477" d="M49 61l8 -3v6z M261 61l-8 -3v6z"/>
+   <circle cx="155" cy="185" r="106" stroke-dasharray="4 3" fill="#e7f2fa"/>
+  </g>
+  <text x="155" y="51" text-anchor="middle">Blade diameter</text>
+  <g fill="#72bacb" stroke="#1b6178" stroke-width="1.6">
+   <path id="blade" d="M134 167 Q117 127 147 80 Q158 78 175 81 Q166 116 176 167 Z"/>
+   <use xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="#blade" transform="rotate(120 155 185)"/>
+   <use xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="#blade" transform="rotate(240 155 185)"/>
+   <circle cx="155" cy="185" r="28" fill="#fff" stroke="#193348"/>
+  </g>
+  <path d="M144 86H174 M133 150H173" stroke="#b94c14" stroke-width="3"/>
+  <g fill="none" stroke="#193348" stroke-width="1.2">
+   <path d="M174 86H277 M173 150L209 126H277 M155 185H277"/>
+   <path d="M155 185V213L118 303H55"/>
+   <path d="M152 206L155 213L158 206" fill="#193348"/>
+   <circle cx="155" cy="185" r="3" fill="#193348"/>
+  </g>
+  <text x="283" y="91">Tip</text>
+  <text x="283" y="131">Root</text>
+  <text x="283" y="190">Centre</text>
+  <text x="15" y="323">Hub radius</text>
+  <path d="M107 110Q68 133 67 179" stroke="#1368b0" stroke-width="3" fill="none"/>
+  <path d="M67 184L61 170L74 171Z" fill="#1368b0"/>
+  <text x="59" y="201" fill="#12558e">RPM</text>
+  <path d="M15 337H345 M15 595H345" stroke="#c6d6e0"/>
+  <!-- Chord dimensions follow the straight lines between leading and trailing edges. -->
+  <g stroke="#768fa1" stroke-dasharray="5 3">
+   <path d="M22 463H338 M22 568H338"/>
+  </g>
+  <g transform="translate(39 463) rotate(-24)">
+   <path d="M0 0C0 -27 80 -13 162 0C80 6 0 13 0 0Z" fill="#72bacb" stroke="#1b6178" stroke-width="1.5"/>
+   <path d="M0 0H162" stroke="#b94c14" stroke-width="2"/>
+   <path d="M0 -7V-27 M162 -7V-27 M0 -22H162" stroke="#193348"/>
+   <path d="M0 -22l8 -3v6z M162 -22l-8 -3v6z"/>
+   <text x="81" y="-29" text-anchor="middle">Root chord</text>
+  </g>
+  <path d="M103 463A64 64 0 0 0 97.47 436.97" fill="none" stroke="#b94c14" stroke-width="2"/>
+  <text x="112" y="455" fill="#a03d0d">Root pitch</text>
+  <text x="338" y="483" text-anchor="end" fill="#486477">Disk plane</text>
+  <g transform="translate(39 568) rotate(-13)">
+   <path d="M0 0C0 -19 57 -10 116 0C57 4 0 9 0 0Z" fill="#72bacb" stroke="#1b6178" stroke-width="1.5"/>
+   <path d="M0 0H116" stroke="#b94c14" stroke-width="2"/>
+   <path d="M0 -7V-26 M116 -7V-26 M0 -21H116" stroke="#193348"/>
+   <path d="M0 -21l8 -3v6z M116 -21l-8 -3v6z"/>
+   <text x="58" y="-28" text-anchor="middle">Tip chord</text>
+  </g>
+  <path d="M121 568A82 82 0 0 0 118.9 549.55" fill="none" stroke="#b94c14" stroke-width="2"/>
+  <path d="M121 559L190 527H217" fill="none" stroke="#a03d0d"/>
+  <text x="223" y="532" fill="#a03d0d">Tip pitch</text>
+  <text x="338" y="586" text-anchor="end" fill="#486477">Disk plane</text>
+  <!-- Axial extent of annular source -->
+  <path d="M21 663H110V693H21Z M156 663H245V693H156Z" fill="#bce2ec" stroke="#1b6178" stroke-width="1.5"/>
+  <path d="M133 630V726 M12 678H255" stroke="#536f82" stroke-dasharray="6 3"/>
+  <text x="144" y="645">Rotation axis</text>
+  <path d="M248 663H278 M248 693H278 M271 663V693" stroke="#193348"/>
+  <path d="M271 663l-3 8h6z M271 693l-3 -8h6z" fill="#193348"/>
+  <text x="300" y="650" text-anchor="middle">Disk thickness</text>
+  <text x="16" y="722" fill="#486477">Fluid zone</text>
+  <path d="M15 739H345" stroke="#c6d6e0"/>
+  <g font-size="13">
+   <text x="15" y="761" font-weight="bold">Lift cutoff (r/R)</text>
+   <text x="15" y="779">Lift stops beyond this fraction of the radius.</text>
+   <text x="15" y="805" font-weight="bold">Lift slope</text>
+   <text x="15" y="823">Change in lift coefficient per radian near 0°.</text>
+   <text x="15" y="848" font-weight="bold">Zero-angle drag coefficient</text>
+   <text x="15" y="866">Drag coefficient at zero angle of attack.</text>
+  </g>
+ </g>
+</svg>

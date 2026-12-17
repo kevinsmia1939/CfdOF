@@ -1,5 +1,5 @@
 %{%(solver/SolverName%)
-%:buoyantSimpleFoam buoyantPimpleFoam interFoam multiphaseInterFoam chtMultiRegionSimpleFoam chtMultiRegionFoam MPPICFoam
+%:buoyantSimpleFoam buoyantPimpleFoam interFoam multiphaseInterFoam driftFluxFoam chtMultiRegionSimpleFoam chtMultiRegionFoam MPPICFoam
 %[_header%]
 FoamFile
 {

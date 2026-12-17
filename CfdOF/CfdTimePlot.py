@@ -57,6 +57,7 @@ class TimePlot:
         self.updated = False
         self.just_initialised = False
         self.times = []
+        self.iterationStep = 1.0
         self.values = {}
         self.series_times = {}
         self.transient = False
@@ -83,6 +84,11 @@ class TimePlot:
         phys_model = CfdTools.getPhysicsModel(analysis_obj)
         solver_obj = CfdTools.getSolver(analysis_obj)
         self.transient = (phys_model.Time == 'Transient')
+        # SIMPLE drift-flux directories advance by the concentration step.
+        self.iterationStep = 1.0
+        if (not self.transient and getattr(phys_model, 'SolverChoice', '') == 'incompressibleDriftFlux'
+                and phys_model.DriftSteadyMethod == 'SIMPLE' and solver_obj.DriftAlphaStep.Value > 0):
+            self.iterationStep = solver_obj.DriftAlphaStep.getValueAs(Units.TimeSpan).Value
         self.values = {}
         self.series_times = {}
         self.ax_lim = 100*solver_obj.TimeStep.getValueAs(Units.TimeSpan).Value if self.transient else 100
@@ -105,7 +111,10 @@ class TimePlot:
                 if self.values[k]:
                     values = self.values[k]
                     times = self.series_times.get(k, self.times)
-                    ax.plot(times[:len(values)], values, label=k, linewidth=1)
+                    x = times[:len(values)]
+                    if self.iterationStep != 1.0:
+                        x = [float(t) / self.iterationStep for t in x]
+                    ax.plot(x, values, label=k, linewidth=1)
                     last_values_min = min(last_values_min, min(
                         (x for x in values[1:-1] if x > 0 and math.isfinite(x)), default=last_values_min))
 
@@ -121,7 +130,7 @@ class TimePlot:
                 self.ax_lim = 100*self.times[0] if self.transient else 100
                 self.just_initialised = False
 
-            while float(self.times[-1]) > self.ax_lim:
+            while float(self.times[-1]) / self.iterationStep > self.ax_lim:
                 # Increase scale by 10%
                 self.ax_lim *= 1.1
             ax.set_xlim([0, self.ax_lim])

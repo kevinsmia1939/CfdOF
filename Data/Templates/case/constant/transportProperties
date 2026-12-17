@@ -1,5 +1,5 @@
 %{%(solver/SolverName%)
-%:simpleFoam porousSimpleFoam SRFSimpleFoam pimpleFoam interFoam multiphaseInterFoam MPPICFoam
+%:simpleFoam porousSimpleFoam SRFSimpleFoam pimpleFoam interFoam multiphaseInterFoam driftFluxFoam MPPICFoam
 %[_header%]
 FoamFile
 {
@@ -13,6 +13,7 @@ FoamFile
 %{%(solver/SolverName%)
 %:simpleFoam porousSimpleFoam SRFSimpleFoam pimpleFoam
 transportModel  Newtonian;
+viscosityModel  constant;
 
 nu              [0 2 -1 0 0 0 0] %(fluidProperties/0/KinematicViscosity%);
 %:MPPICFoam
@@ -20,6 +21,26 @@ transportModel  Newtonian;
 continuousPhase carrier;
 nu              [0 2 -1 0 0 0 0] %(fluidProperties/0/KinematicViscosity%);
 rho.carrier     [1 -3 0 0 0 0 0] %(fluidProperties/0/Density%);
+%:driftFluxFoam
+phases (%(fluidProperties/0/Name%) %(fluidProperties/1/Name%));
+%(fluidProperties/0/Name%)
+{
+    transportModel slurry;
+    rho %(fluidProperties/0/Density%);
+}
+%(fluidProperties/1/Name%)
+{
+    transportModel Newtonian;
+    nu %(fluidProperties/1/KinematicViscosity%);
+    rho %(fluidProperties/1/Density%);
+}
+relativeVelocityModel simple;
+simpleCoeffs
+{
+    V0 (%(physics/DriftV0%));
+    a %(physics/DriftExponent%);
+    residualAlpha 0;
+}
 %:interFoam
 phases
 (

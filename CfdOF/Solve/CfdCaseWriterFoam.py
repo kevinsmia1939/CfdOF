@@ -26,6 +26,7 @@
 #                                                                              #
 ################################################################################
 
+import json
 import math
 import os
 import os.path
@@ -36,7 +37,7 @@ from CfdOF.TemplateBuilder import TemplateBuilder
 from CfdOF.CfdTools import cfdMessage
 from CfdOF.Mesh import CfdMeshTools
 from CfdOF.Mesh import CfdDynamicMeshRefinement
-from CfdOF.Solve import CfdMppic, ReactingFlow
+from CfdOF.Solve import CfdMppic, InitialFill, ReactingFlow, SolverSelection
 from CfdOF.Solve.CfdSolidMaterial import CfdSolidMaterial
 from CfdOF.Solve.VelocityExpression import (
     compileVelocityExpression, legacySineExpression, VELOCITY_EXPRESSION_SUBTYPES,
@@ -297,6 +298,7 @@ class CfdCaseWriterFoam:
             self.settings['initialValues']['PotentialFlowP'] = False
         else:
             self.processFluidProperties()
+        self.processRotorDisks()
         self.processBoundaryConditions()
         self.settings['sharedWallHeatFluxPresent'] = (
             self.settings['solver']['SolverName'] in ('buoyantSimpleFoam', 'buoyantPimpleFoam', 'hisa', 'reactingFoam')
@@ -321,6 +323,7 @@ class CfdCaseWriterFoam:
             reacting_files.update(ReactingFlow.species_fields(
                 reacting_files, mixtures, self.bc_group,
                 self.settings['boundaries']))
+        self.processInitialFill()
         self._mean_velocity_force_settings = {
             obj.Name: dict(CfdTools.propsToDict(obj), Label=obj.Label)
             for obj in self.mean_velocity_force_cellzone_objs
@@ -371,6 +374,10 @@ class CfdCaseWriterFoam:
             self.settings['solver']['Parallel'] and bool(self.settings['createPeriodics']))
 
         TemplateBuilder(self.case_folder, self.template_path, self.settings)
+        if self.settings['automaticFill']:
+            system = Path(self.case_folder) / 'system'
+            (system / 'initialFill.py').write_bytes(Path(InitialFill.__file__).read_bytes())
+            (system / 'initialFill.json').write_text(json.dumps(self.settings['fillConfig']))
         if reacting_files:
             output = Path(self.case_folder)
             for name, contents in reacting_files.items():
@@ -461,6 +468,15 @@ class CfdCaseWriterFoam:
         return files
 
     def getSolverName(self):
+        choice = getattr(self.physics_model, 'SolverChoice', 'Automatic')
+        preset = SolverSelection.PRESETS[choice]
+        application = self._solverFromPhysics()
+        if preset and application not in preset.applications:
+            raise ValueError(f"{choice} conflicts with the current setup, which selects {application}. "
+                             f"{preset.hint} Check Physics Model or select Automatic.")
+        return application
+
+    def _solverFromPhysics(self):
         """
         Solver name is selected based on selected physics. This should only be extended as additional physics are
         included.
@@ -515,6 +531,18 @@ class CfdCaseWriterFoam:
                     raise RuntimeError(self.physics_model.Flow + " flow model currently not supported.")
             else:
                 raise RuntimeError("Only one material object may be present for single phase simulation.")
+        elif physics.Phase == 'DriftFlux':
+            if physics.Time != 'Transient' and getattr(physics, 'SolverChoice', '') != 'incompressibleDriftFlux':
+                raise ValueError("Select incompressibleDriftFlux (Foundation) for steady drift flux.")
+            if physics.Flow != 'Isothermal' or len(self.material_objs) != 2:
+                raise ValueError("Drift flux requires isothermal flow with two fluids (dispersed first).")
+            if physics.Turbulence != 'Laminar' and not (
+                    physics.Turbulence == 'RANS' and physics.TurbulenceModel == 'kEpsilon'):
+                raise ValueError("Select laminar or kEpsilon RANS for drift flux.")
+            if self.dynamic_mesh_refinement_obj or any(
+                    mr.MovingMeshRegion for mr in CfdTools.getMeshRefinementObjs(self.mesh_obj)):
+                raise ValueError("Drift flux requires viscous flow on a static mesh.")
+            return 'driftFluxFoam'
         elif self.physics_model.Phase == 'FreeSurface':
             if self.physics_model.Time == 'Transient':
                 if self.physics_model.Flow == 'Isothermal':
@@ -578,6 +606,47 @@ class CfdCaseWriterFoam:
             if solver_settings['ParallelCores'] < 2:
                 solver_settings['ParallelCores'] = 2
         solver_settings['SolverName'] = self.getSolverName()
+        if solver_settings['SolverName'] == 'driftFluxFoam':
+            physics = self.settings['physics']
+            if self.physics_model.Time == 'Steady':
+                simple = self.physics_model.DriftSteadyMethod == 'SIMPLE'
+                controls = ('DriftAlphaStep',) if simple else ('PseudoMaxDeltaT', 'PseudoMaxCo')
+                for key in (*controls, 'MaxIterations', 'SteadyWriteInterval'):
+                    if not math.isfinite(solver_settings[key]) or solver_settings[key] <= 0:
+                        raise ValueError(f"{key} must be positive for steady drift flux.")
+                # The document stays Steady. Distinguish the two algorithms in the templates.
+                physics['Time'] = 'SteadyDrift' if simple else 'PseudoSteady'
+                if simple:
+                    solver_settings['DriftEnd'] = solver_settings['DriftAlphaStep'] * solver_settings['MaxIterations']
+            gravity = [physics[k] for k in ('gx', 'gy', 'gz')]
+            magnitude = math.hypot(*gravity)
+            foundation = getattr(self.physics_model, 'SolverChoice', '') == 'incompressibleDriftFlux'
+            if foundation and not 0 < physics.get('DriftPackingFraction', 0.6) < 1:
+                raise ValueError("Maximum dispersed volume fraction must be between 0 and 1.")
+            if foundation and physics.get('DriftSettlingModel') == 'MichaelsBolger':
+                exponent = physics['DriftPackingExponent']
+                if not math.isfinite(exponent) or exponent <= 0:
+                    raise ValueError("Michaels-Bolger requires a positive settling exponent.")
+            else:
+                physics['DriftSettlingModel'] = 'Simple'
+                exponent = physics['DriftExponent']
+            if not foundation:
+                physics['DriftGreen'] = False
+            if physics.get('DriftGreen'):
+                gel, sigma, n = (physics[k] for k in ('DriftGelFraction', 'DriftSigma0', 'DriftGreenExponent'))
+                if not (0 < gel < 1 and 0 < sigma < math.inf and 1 <= n < math.inf):
+                    raise ValueError("Green dispersion requires a gel fraction between 0 and 1, "
+                                     "a positive stress scale and exponent ≥ 1.")
+                if physics['DriftSettlingModel'] == 'MichaelsBolger' and gel >= physics['DriftPackingFraction']:
+                    raise ValueError("Set the gel fraction below the Michaels-Bolger packing fraction.")
+            speed = physics['DriftSpeed']
+            if not all(map(math.isfinite, (magnitude, speed, exponent))) or exponent < 0:
+                raise ValueError("Check drift speed, gravity and non-negative settling exponent.")
+            if not magnitude and speed:
+                raise ValueError("A nonzero settling speed requires gravity to define the drift direction.")
+            coefficient = speed / magnitude if magnitude else 0.0
+            physics['DriftVc'] = coefficient
+            physics['DriftV0'] = ' '.join(str(g * coefficient) for g in gravity)
         if solver_settings['SolverName'] == 'MPPICFoam':
             particles = CfdTools.propsToDict(self.getMppicSettingsObject())
             if particles['MppicInjectionTime'] >= solver_settings['EndTime']:
@@ -592,6 +661,10 @@ class CfdCaseWriterFoam:
 
     def processSystemSettings(self):
         installation_path = CfdTools.getFoamDir()
+        issue = SolverSelection.installationIssue(getattr(self.physics_model, 'SolverChoice', 'Automatic'),
+                                                   installation_path)
+        if issue:
+            raise ValueError(issue)
         if CfdTools.getFoamRuntime() == 'BlueCFD2':
             norm_inst_path = os.path.normpath(os.path.join(installation_path, '..'))
         else:
@@ -629,6 +702,32 @@ class CfdCaseWriterFoam:
     def setupMesh(self, updated_mesh_path, scale):
         if os.path.exists(updated_mesh_path):
             CfdTools.convertMesh(self.case_folder, updated_mesh_path, scale)
+
+    def processRotorDisks(self):
+        from CfdOF.Solve import CfdRotorDisk, RotorDisk
+        rotors = [r for r in CfdTools.getModelsOfType(self.analysis_obj, 'CfdRotorDisk') if r.Enabled]
+        settings = self.settings
+        settings['rotorDisksPresent'] = bool(rotors)
+        if not rotors:
+            return
+        solver = settings['solver']['SolverName']
+        mixture = solver in ('driftFluxFoam', 'interFoam')
+        if (not (mixture or solver in ('simpleFoam', 'pimpleFoam', 'MPPICFoam'))
+                or settings['MovingMeshRegionsPresent'] or self.dynamic_mesh_refinement_obj):
+            raise ValueError('Rotor disks require supported isothermal single-phase or two-phase flow on a static mesh.')
+        settings['fvOptionsPresent'] = True
+        # Stock MPPICFoam does not apply fvOptions to its carrier momentum equation.
+        if solver == 'MPPICFoam':
+            settings['mppicCarrierForce'] = True
+        # Mixture solvers supply the local density to the rotor momentum source.
+        density = None if mixture else settings['fluidProperties'][0]['Density']
+        field = 'U.carrier' if solver == 'MPPICFoam' else 'U'
+        settings['rotorActions'] = settings['rotorSources'] = ''
+        for rotor in rotors:
+            actions, source = RotorDisk.dictionaries(
+                rotor.Name, CfdRotorDisk.values(rotor), density, field)
+            settings['rotorActions'] += actions
+            settings['rotorSources'] += source
 
     def processFluidProperties(self):
         # self.material_obj currently stores everything as a string
@@ -727,6 +826,13 @@ class CfdCaseWriterFoam:
                     mp[k] = ' '.join(str(v) for v in poly8)
 
             settings['fluidProperties'].append(mp)
+
+        if settings['solver']['SolverName'] == 'driftFluxFoam' and settings['physics'].get('DriftGreen'):
+            dispersed, carrier = settings['fluidProperties']
+            # Green diffusivity is proportional to Vc / (rhoDispersed - rhoCarrier).
+            if settings['physics']['DriftVc'] * (dispersed['Density'] - carrier['Density']) <= 0:
+                raise ValueError("Green dispersion needs distinct densities and settling toward gravity "
+                                 "for heavier material or away from gravity for lighter material.")
 
         if is_multiregion:
             settings['multiRegionEnabled'] = True
@@ -943,7 +1049,7 @@ class CfdCaseWriterFoam:
                 if ax[0]**2 + ax[1]**2 + ax[2]**2 == 0:
                     raise RuntimeError(str("The rotation axis in boundary '" + bc_name + "' cannot be zero."))
 
-            if settings['solver']['SolverName'] in ['interFoam', 'multiphaseInterFoam']:
+            if settings['solver']['SolverName'] in ['interFoam', 'multiphaseInterFoam', 'driftFluxFoam']:
                 # Make sure the first n-1 alpha values exist, and write the n-th one
                 # consistently for multiphaseInterFoam
                 sum_alpha = 0.0
@@ -1025,6 +1131,32 @@ class CfdCaseWriterFoam:
     def processReferenceFrames(self):
         pass
 
+    def processInitialFill(self):
+        settings = self.settings
+        initial = settings['initialValues']
+        method = initial.get('FillMethod', InitialFill.METHODS[0])
+        settings['automaticFill'] = False
+        if method == InitialFill.METHODS[0] or self.physics_model.Phase != 'FreeSurface':
+            return
+        if settings['solver']['SolverName'] != 'interFoam' or len(self.material_objs) != 2:
+            raise ValueError('Automatic filling requires two free-surface fluids.')
+        if any(z.VolumeFractionSpecified for z in self.initialisation_zone_objs):
+            raise ValueError('Disable volume fractions in initialisation zones before using automatic fill.')
+        names = [obj.Name for obj in self.material_objs]
+        selected = initial['FillFluid'] or names[0]
+        if selected not in names:
+            raise ValueError('Reselect the fill fluid in Initialise Fields.')
+        percentage = method == InitialFill.METHODS[2]
+        amount = initial['FillPercentage' if percentage else 'FillVolumeML']
+        if not math.isfinite(amount) or amount < 0 or (percentage and amount > 100):
+            raise ValueError('Specify a nonnegative fill volume or a percentage from 0 to 100.')
+        up = InitialFill.upward(initial['FillDirection'], [settings['physics']['g'+k] for k in 'xyz'])
+        phase = settings['fluidProperties'][0]['Name']
+        initial['VolumeFractions'] = {phase: float(selected != names[0])}
+        settings['automaticFill'] = True
+        settings['fillConfig'] = dict(field='alpha.' + phase, first=selected == names[0],
+                                      up=up, amount=amount, percentage=percentage)
+
     def processInitialConditions(self):
         """ Do any required computations before case build. Boundary conditions must be processed first. """
         settings = self.settings
@@ -1033,7 +1165,7 @@ class CfdCaseWriterFoam:
         # end of this function, after the 'Copy pressure' block below has had a
         # chance to replace Pressure with the value taken from the outlet boundary.
         # Deriving it here instead would ignore UseOutletPValue entirely.
-        if settings['solver']['SolverName'] in ['interFoam', 'multiphaseInterFoam']:
+        if settings['solver']['SolverName'] in ['interFoam', 'multiphaseInterFoam', 'driftFluxFoam']:
             # Make sure the first n-1 alpha values exist, and write the n-th one
             # consistently for multiphaseInterFoam
             sum_alpha = 0.0
@@ -1554,7 +1686,7 @@ class CfdCaseWriterFoam:
             if not z['TemperatureSpecified']:
                 del z['Temperature']
 
-            if settings['solver']['SolverName'] in ['interFoam', 'multiphaseInterFoam']:
+            if settings['solver']['SolverName'] in ['interFoam', 'multiphaseInterFoam', 'driftFluxFoam']:
                 # Make sure the first n-1 alpha values exist, and write the n-th one
                 # consistently for multiphaseInterFoam
                 sum_alpha = 0.0
